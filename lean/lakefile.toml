@@ -1,0 +1,16 @@
+name = "tel"
+defaultTargets = ["Tel", "tel-verify"]
+
+[[lean_lib]]
+name = "Tel"
+
+[[lean_exe]]
+name = "tel-verify"
+root = "Verify"
+
+[[lean_lib]]
+name = "CoreFormat"
+
+[[lean_exe]]
+name = "tel-core"
+root = "CoreMain"

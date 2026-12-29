@@ -1,0 +1,26 @@
+#!/bin/sh
+# tel: command-line entry point of Theorems in Emacs Lisp.
+# Set TEL_EMACS to use an Emacs other than the one on PATH.
+self=$0
+while [ -h "$self" ]; do
+  link=$(readlink "$self")
+  case $link in
+    /*) self=$link ;;
+    *) self=$(dirname "$self")/$link ;;
+  esac
+done
+root=$(cd "$(dirname "$self")/.." && pwd) || exit 3
+emacs=${TEL_EMACS:-emacs}
+command -v "$emacs" >/dev/null 2>&1 || {
+  echo "tel: cannot find Emacs ($emacs); set TEL_EMACS" >&2
+  exit 3
+}
+# The arguments go through the environment: Emacs reads options from its
+# own command line, and takes an abbreviation such as --max for its own.
+i=0
+for arg in "$@"; do
+  i=$((i + 1))
+  export "TEL_ARG_$i=$arg"
+done
+export TEL_ARG_COUNT=$i
+exec "$emacs" -Q --batch -L "$root/lisp" -l tel-cli -f tel-cli-main

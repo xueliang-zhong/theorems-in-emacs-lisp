@@ -1,0 +1,166 @@
+;;; tel-proof-test.el --- Proofs as s-expressions -*- lexical-binding: t; -*-
+
+(require 'tel-test-util)
+
+(defconst tel-test-prelude "\
+\(defun my-half (a) (/ a 2)) (tel-declare my-half ((a int)) int)
+\(defun my-len (xs) (if (null xs) 0 (+ 1 (my-len (cdr xs)))))
+\(tel-declare my-len ((xs (list nat))) nat :termination-by (length xs))
+\(tel-theorem half-pos ((a int)) :prop (implies (>= a 0) (>= (my-half a) 0)))
+"
+  "Declarations for the proofs below; five lines.")
+
+(defun tel-test-proof (args proof)
+  "Return the Lean lines for PROOF of a theorem over ARGS, both given as text.
+On failure return the error as a string."
+  (let ((p (tel-test-read (format "%s(tel-theorem th %s :prop t :by %s)"
+                                  tel-test-prelude args proof))))
+    (if (tel-program-errors p) (cdar (tel-program-errors p))
+      (mapcar (lambda (l) (substring (car l) 2))
+              (tel-item-proof (car (last (tel-program-items p))))))))
+
+(ert-deftest tel-proof-tactics ()
+  (pcase-dolist
+      (`(,proof . ,lines)
+       '(("(rfl)" "rfl")
+         ("((intro h _) (exact h))" "intro h _" "exact h")
+         ("((intro (m nat) h) (exists (+ m 1)))" "intro m h" "refine ⟨m + 1, ?_⟩")
+         ("(simp)" "simp")
+         ("((intro h-1) (simp my-half (<- h-1) (lean \"Nat.add_comm\") :at h-1))"
+          "intro h_1" "simp [my_half, ← h_1, Nat.add_comm] at h_1")
+         ("((intro h k) (rw h :at (k h)) (simp-only h :at *))"
+          "intro h k" "rw [h] at k h" "simp only [h] at *")
+         ("(grind my-half half-pos)" "grind [my_half, half_pos]")
+         ("(unfold my-half)" "unfold my_half" "try dsimp only")
+         ("((intro h) (unfold my-half my-len :at h))"
+          "intro h" "unfold my_half my_len at h" "try dsimp only at h")
+         ("(rw (my-len nil))" "rw [my_len.eq_def ([] : List Nat)]")
+         ("((intro h) (apply (half-pos (+ n 1) h)))"
+          "intro h" "apply half_pos ((n : Int) + 1) h")
+         ("(have (> (+ n 1) 0) :by (omega))" "have this : n + 1 > 0 := by"
+          "  first | omega | grind | omega")
+         ("((have p (= n n) :by ((simp) (rfl))) (exact p))"
+          "have p : n = n := by" "  simp" "  rfl" "exact p")
+         ("(induction n (zero (simp)) ((succ m ih) (rw ih) (rfl)))"
+          "induction n with" "| zero =>" "  simp" "| succ m ih =>" "  rw [ih]" "  rfl")
+         ("(induction xs :generalizing (n) (nil (rfl)) ((cons x xs ih) (exists x)))"
+          "induction xs generalizing n with" "| nil =>" "  rfl" "| cons x xs ih =>"
+          "  refine ⟨x, ?_⟩")
+         ("(cases b (t (rfl)) (nil (rfl)))"
+          "cases b with" "| true =>" "  rfl" "| false =>" "  rfl")
+         ("((intro h) (cases h ((inl p) (exact p)) ((inr q) (exact q))))"
+          "intro h" "cases h with" "| inl p =>" "  exact p" "| inr q =>" "  exact q")
+         ("((constructor) (goal (rfl)) (all-goals (simp) (rfl)))"
+          "constructor" "·" "  rfl" "all_goals" "  simp" "  rfl")
+         ("(split (h (exact h)) ((h k) (rfl)))"
+          "split" "next h =>" "  exact h" "next h k =>" "  rfl")
+         ("(by-cases h (= n 0) (nil (rfl)) (t (subst h) (rfl)))"
+          "by_cases h : n = 0" "·" "  subst h" "  rfl" "·" "  rfl")
+         ("(cases (my-len xs) :as h (zero (exact h)) ((succ m) (rfl)))"
+          "cases h : my_len xs with" "| zero =>" "  exact h" "| succ m =>" "  rfl")
+         ("((intro h) (obtain ((m nat) (p q)) h) (exists m) (have r :from (q n)) (exact r))"
+          "intro h" "obtain ⟨m, ⟨p, q⟩⟩ := h" "refine ⟨m, ?_⟩" "have r := q n" "exact r")
+         ("((funext (x nat)) (congr) (show (= x n)))" "funext x" "congr" "show x = n")
+         ("((intro h) (revert h n) (simpa my-half :using (half-pos n)) (simp-all my-half))"
+          "intro h" "revert h n" "simpa [my_half] using half_pos (n : Int)" "simp_all [my_half]")
+         ("(fun-induction (my-len xs))" "fun_induction my_len xs")
+         ("(fun-induction (my-len xs) ((xs e) (rfl)) ((xs e ih) (exact ih)))"
+          "fun_induction my_len xs with" "| case1 xs_1 e =>" "  rfl" "| case2 xs_1 e ih =>" "  exact ih")
+         ("(lean \"intro h\n          exact h\")" "intro h" "exact h")))
+    (should (equal (cons proof (tel-test-proof
+                                "((n nat) (xs (list nat)) (b bool))" proof))
+                   (cons proof lines)))))
+
+(ert-deftest tel-proof-rejections ()
+  (pcase-dolist
+      (`(,proof ,message)
+       '(("\"rfl\"" "goes in :by-lean")
+         ("(frob)" "frob is not a known tactic")
+         ("(omega 1)" "malformed tactic")
+         ("()" "expected a tactic")
+         ("omega" "expected a tactic")
+         ("(simp my-hlaf)" "my-hlaf is not a declared function")
+         ("(simp [my-half])" "no square brackets; write my-half")
+         ("(rw)" "rw needs a fact")
+         ("(rw :at h)" "rw needs a fact")
+         ("(simp :at h my-half)" "")
+         ("(simp n)" "a variable, not a fact")
+         ("(simp th)" "not a declared function, an earlier theorem")
+         ("(simp :at h)" "h is not a hypothesis")
+         ("(grind :at h)" "unexpected :at")
+         ("(unfold half-pos)" "not a declared function")
+         ("(rw (my-len 1))" "is needed")
+         ("(have p (= n n))" "expected (have")
+         ("(induction n)" "needs its cases")
+         ("(by-cases h (= n 0) (t (rfl)))" "expected (by-cases")
+         ("(split (rfl))" "expected (NAMES TACTIC...)")
+         ("(subst h)" "h is not known here")
+         ("(cases (my-half -1) ((succ m) (rfl)))" "no cases are known for the type int")
+         ("(have h (= n n) :by (rfl) :from h)" "expected (have")
+         ("(fun-induction (half-pos n))" "not a declared function")
+         ("(induction n (nil (rfl)))" "expected zero or succ")
+         ("(induction n ((succ a b c) (rfl)))" "too many names")
+         ("(cases b ((t x y) (rfl)))" "too many names")
+         ("(induction m (zero (rfl)))" "m is not a variable")
+         ;; The variable is gone inside its own cases.
+         ("(induction n ((succ m) (exists n)) (zero (rfl)))" "unknown variable: n")))
+    (let ((result (tel-test-proof "((n nat) (b bool))" proof)))
+      (should (stringp result))
+      (should (string-match-p (regexp-quote message) result)))))
+
+(ert-deftest tel-proof-options ()
+  (pcase-dolist
+      (`(,options ,message)
+       '(("(= 1 1)" "expected (tel-theorem")
+         (":by (rfl) :by-lean \"rfl\"" "the statement is missing")
+         (":prop t :by (rfl) :by-lean \"rfl\"" "not both")
+         (":prop t :by-lean (rfl)" "needs a string")
+         (":prop t :by-lean \" \"" "no Lean text")
+         (":prop t :prop t" "exactly one")))
+    (let ((errors (tel-test-errors (format "(tel-theorem a () %s)" options))))
+      (should errors)
+      (should (string-match-p message (nth 2 (car errors)))))))
+
+(ert-deftest tel-proof-error-positions ()
+  "A misspelt name is found without Lean; a failing tactic has its own line."
+  (should (equal (seq-take (car (tel-test-errors "(tel-theorem a ((n nat))
+  :prop (= n n)
+  :by ((intro h)
+       (simp oops)))")) 2)
+                 '(4 14)))
+  (let* ((r (tel-check-program (tel-test-read "(tel-theorem a ((n nat))
+  :prop (= n n)
+  :by (induction n
+        (zero (rfl))
+        ((succ m ih)
+         (omega)
+         (rfl))))")))
+         (d (car (plist-get r :diagnostics))))
+    (should (equal (list (plist-get d :line) (plist-get d :column)) '(7 10)))))
+
+(ert-deftest tel-proof-simp-hint ()
+  "Endless unfolding is explained in Lisp terms."
+  (let* ((r (tel-check-program (tel-test-read
+                                (concat tel-test-prelude "\
+\(tel-theorem loop ((xs (list nat)))
+  :prop (= (my-len xs) (my-len (append xs nil nil)))
+  :by (simp-only my-len))"))))
+         (d (cl-find "loop" (plist-get r :diagnostics) :test #'equal
+                     :key (lambda (d) (plist-get d :name)))))
+    (should (string-prefix-p "simp can unfold the recursive my-len without end"
+                             (plist-get d :message)))))
+
+(ert-deftest tel-proof-hole ()
+  "A hole shows the goal there, and the theorem is incomplete."
+  (let* ((r (tel-check-program (tel-test-read "(tel-theorem a ((n nat) (m nat))
+  :prop (implies (< n m) (<= (+ n 1) m))
+  :by ((intro h) (hole)))")))
+         (notes (cl-remove "note" (plist-get r :diagnostics) :key (lambda (d) (plist-get d :severity))
+                           :test-not #'equal)))
+    (should (equal (plist-get r :exit) 1))
+    (should (equal (tel-test-status r) '(("a" . "incomplete"))))
+    (should (= (length notes) 1))
+    (should (equal (plist-get (car notes) :line) 3))
+    (should (string-match-p "h : n < m\n⊢ n \\+ 1 ≤ m" (plist-get (car notes) :message)))))
+
+;;; tel-proof-test.el ends here

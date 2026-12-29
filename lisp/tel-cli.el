@@ -1,0 +1,176 @@
+;;; tel-cli.el --- The tel command -*- lexical-binding: t; -*-
+
+;; SPDX-License-Identifier: Apache-2.0
+
+;;; Commentary:
+
+;; Parses the command line and turns results into exit codes:
+;; 0 proved, 1 failed or incomplete, 2 untranslatable, 3 tool error.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'tel-read)
+(require 'tel-check)
+(require 'tel-diff)
+(require 'tel-bench)
+(require 'tel-mutate)
+
+(defconst tel-cli-usage "\
+Usage: tel COMMAND [ARGS]
+
+  tel check [--json] [--statements-from REV] FILE...
+                               Translate and check every theorem; with REV,
+                               list statements that differ from that Git revision
+  tel emit FILE                Print the generated Lean
+  tel diff-test [--count N] [--seed SEED] FILE...
+                               Compare Elisp and Lean on generated inputs
+  tel mutate [--jobs N] [--max N] [--only FUNCTION] FILE
+                               Change each declared function a little, and
+                               list the changes that every theorem survives
+  tel bench [--mode A|B] [--jobs N] [--sample N] [--modules PREFIX]
+            [--report FILE] LIBRARY
+                               Round-trip the theorems of LIBRARY, which is
+                               mathlib or a module such as Std
+  tel help                     Show this text
+
+Exit codes: 0 every theorem is proved, 1 a theorem failed or is incomplete,
+2 the file uses something tel cannot translate, 3 tool or environment error.
+")
+
+(define-error 'tel-usage "Usage error")
+
+(defun tel-cli--parse (args flags)
+  "Split ARGS into (OPTIONS . FILES).
+FLAGS is an alist of (FLAG . TAKES-VALUE)."
+  (let (options files)
+    (while args
+      (let* ((arg (pop args)) (flag (assoc arg flags)))
+        (cond
+         ((and flag (cdr flag))
+          (unless args (signal 'tel-usage (list (format "%s needs a value" arg))))
+          (push (cons arg (pop args)) options))
+         (flag (push (cons arg t) options))
+         ((string-prefix-p "-" arg)
+          (signal 'tel-usage (list (format "unknown option %s" arg))))
+         (t (push arg files)))))
+    (unless files (signal 'tel-usage '("no file given")))
+    (cons options (nreverse files))))
+
+(defun tel-cli--check (args)
+  "Run tel check with ARGS."
+  (pcase-let* ((`(,options . ,files) (tel-cli--parse args '(("--json") ("--statements-from" . t))))
+               (revision (cdr (assoc "--statements-from" options)))
+               (results
+                (mapcar (lambda (file)
+                          (let* ((program (tel-read-file file))
+                                 (result (tel-check-program program)))
+                            (if revision
+                                (tel-add-statement-changes result program revision)
+                              result)))
+                        files)))
+    (if (assoc "--json" options)
+        (princ (concat (tel-json results) "\n"))
+      (mapc #'tel-print-result results))
+    (apply #'max (mapcar (lambda (r) (plist-get r :exit)) results))))
+
+(defun tel-cli--emit (args)
+  "Run tel emit with ARGS."
+  (pcase-let ((`(,_ . ,files) (tel-cli--parse args nil)))
+    (when (cdr files) (signal 'tel-usage '("emit takes one file")))
+    (let ((program (tel-read-file (car files))))
+      (if (tel-program-errors program)
+          (let ((result (tel-check-program program)))
+            (tel-print-result result)
+            (plist-get result :exit))
+        (princ (car (tel-generate program)))
+        0))))
+
+(defun tel-cli--natural (options flag default)
+  "Return the number given for FLAG in OPTIONS, or DEFAULT."
+  (let ((value (cdr (assoc flag options))))
+    (cond ((null value) default)
+          ((string-match-p "\\`[0-9]*[1-9][0-9]*\\'" value) (string-to-number value))
+          (t (signal 'tel-usage (list (format "%s needs a positive number" flag)))))))
+
+(defun tel-cli--diff-test (args)
+  "Run tel diff-test with ARGS."
+  (pcase-let ((`(,options . ,files)
+               (tel-cli--parse args '(("--count" . t) ("--seed" . t)))))
+    (let ((count (tel-cli--natural options "--count" 100))
+          (seed (or (cdr (assoc "--seed" options)) "tel")))
+      (apply #'max (mapcar (lambda (f) (tel-diff-test-file f count seed)) files)))))
+
+(defun tel-cli--mutate (args)
+  "Run tel mutate with ARGS."
+  (pcase-let ((`(,options . ,files)
+               (tel-cli--parse args '(("--jobs" . t) ("--max" . t) ("--only" . t)))))
+    (when (cdr files) (signal 'tel-usage '("mutate takes one file")))
+    (tel-mutate-file (car files) (tel-cli--natural options "--jobs" 2)
+                     (tel-cli--natural options "--max" 12)
+                     (when-let* ((only (cdr (assoc "--only" options)))) (intern only)))))
+
+(defun tel-cli--bench (args)
+  "Run tel bench with ARGS."
+  (pcase-let ((`(,options . ,files)
+               (tel-cli--parse args '(("--mode" . t) ("--jobs" . t) ("--sample" . t)
+                                      ("--modules" . t) ("--report" . t)))))
+    (when (cdr files) (signal 'tel-usage '("bench takes one library")))
+    (let* ((library (if (equal (car files) "mathlib") "Mathlib" (car files)))
+           (mode (upcase (or (cdr (assoc "--mode" options)) "A")))
+           (file (cdr (assoc "--report" options))))
+      (unless (member mode '("A" "B")) (signal 'tel-usage '("--mode is A or B")))
+      (let* ((sample (tel-cli--natural options "--sample" 1))
+             (result
+              (progn
+                (when (and (equal mode "B") (> sample 1))
+                  (signal 'tel-usage '("--sample needs mode A")))
+                (tel-bench-run library (or (cdr (assoc "--modules" options)) library)
+                               mode (tel-cli--natural options "--jobs" 2) sample)))
+             (report (tel-bench-report result)))
+        (princ report)
+        (when file
+          (let ((coding-system-for-write 'utf-8-unix))
+            (write-region report nil file nil 'silent)))
+        (when (zerop (plist-get result :total))
+          (signal 'tel-tool-error (list "no theorem was selected")))
+        (if (or (plist-get result :failures) (plist-get result :broken)) 1 0)))))
+
+(defun tel-cli-run (args)
+  "Run the command in ARGS and return its exit code."
+  (pcase args
+    (`(,(or "help" "--help" "-h") . ,_) (princ tel-cli-usage) 0)
+    (`("check" . ,rest) (tel-cli--check rest))
+    (`("emit" . ,rest) (tel-cli--emit rest))
+    (`("diff-test" . ,rest) (tel-cli--diff-test rest))
+    (`("bench" . ,rest) (tel-cli--bench rest))
+    (`("mutate" . ,rest) (tel-cli--mutate rest))
+    ('nil (signal 'tel-usage '("no command given")))
+    (`(,command . ,_)
+     (signal 'tel-usage (list (format "unknown command %s" command))))))
+
+(defun tel-cli-main ()
+  "Entry point for bin/tel."
+  (let ((args (if-let* ((count (getenv "TEL_ARG_COUNT")))
+                  (cl-loop for i from 1 to (string-to-number count)
+                           collect (decode-coding-string
+                                    (encode-coding-string (getenv (format "TEL_ARG_%d" i))
+                                                          locale-coding-system)
+                                    'utf-8))
+                command-line-args-left)))
+    (setq command-line-args-left nil)
+    (set-terminal-coding-system 'utf-8-unix)
+    (setq locale-coding-system 'utf-8-unix)
+    (kill-emacs
+     (condition-case err
+         (tel-cli-run args)
+       (tel-usage
+        (message "tel: %s\n\n%s" (cadr err) tel-cli-usage)
+        3)
+       (tel-tool-error (message "tel: %s" (cadr err)) 3)
+       (error
+        (message "tel: %s" (error-message-string err))
+        3)))))
+
+(provide 'tel-cli)
+;;; tel-cli.el ends here

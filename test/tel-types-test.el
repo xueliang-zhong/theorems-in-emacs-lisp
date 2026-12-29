@@ -1,0 +1,173 @@
+;;; tel-types-test.el --- Symbols, structures, nil and pairs -*- lexical-binding: t; -*-
+
+(require 'tel-test-util)
+(require 'tel-diff)
+
+(defconst tel-test-types "
+\(cl-defstruct spinner \"Doc.\" mode (count 3) owner)
+\(tel-type event (member enable disable tick a-b))
+\(tel-type spinner (struct (mode bool) (count nat) (owner (or null event))))
+"
+  "Types for the functions below; four lines.")
+
+(defconst tel-test-type-operators "
+\(defun ev (e n)
+  (pcase e ('enable (+ n 1)) ((or 'disable 'a-b) 0) (_ (if (eq e 'tick) n 7))))
+\(tel-declare ev ((e event) (n nat)) nat)
+\(defun st (s e)
+  (cond ((spinner-mode s) (make-spinner :mode (eq e 'enable) :count (1+ (spinner-count s)) :owner e))
+        ((memq e '(tick a-b)) (make-spinner :owner (spinner-owner s)))
+        (t (copy-spinner s))))
+\(tel-declare st ((s spinner) (e event)) spinner)
+\(defun op (x y xs)
+  (list (or x 5) (or x y 9) (if x (+ x 1) 0) (if (not y) 1 (max y 2)) (or (car xs) 7)
+        (or (nth 2 xs) 8) (if (equal x y) 1 0) (if (and x y) (- (+ x y) x) 3)))
+\(tel-declare op ((x (or null nat)) (y (or null nat)) (xs (list nat))) (list nat))
+\(defun mb (x xs) (and x (> x 2) (cons x xs)))
+\(tel-declare mb ((x (or null int)) (xs (list int))) (list int))
+\(defun fi (xs n) (cond ((null xs) nil) ((> (car xs) n) (car xs)) (t (fi (cdr xs) n))))
+\(tel-declare fi ((xs (list nat)) (n nat)) (or null nat) :termination-by (length xs))
+\(defun pa (p q) (cons (cdr p) (if q (cons (car q) (car p)) p)))
+\(tel-declare pa ((p (cons nat nat)) (q (or null (cons nat nat)))) (cons nat (cons nat nat)))
+\(defun ps (xs) (pcase xs (`(,a ,b . ,rest) (+ a b (length rest))) (`(1) 100) (`(,a) a) (_ 0)))
+\(tel-declare ps ((xs (list nat))) nat)
+\(defun al (xs) (pcase xs (`((,k . ,v) . ,_) (when (eq k 'tick) v))))
+\(tel-declare al ((xs (list (cons event nat)))) (or null nat))
+\(defun sq (s u e) (list (equal s u) (string-shares s u) (eq e 'enable) (eql (length s) 3)))
+\(defun string-shares (s u) (equal (length s) (length u)))
+\(tel-declare string-shares ((s string) (u string)) bool)
+\(tel-declare sq ((s string) (u string) (e event)) (list bool))
+\(defun sv (s e) (if (equal s \"\") \"a\\\"\\\\é\\n\" (or (and e s) \"none\")))
+\(tel-declare sv ((s string) (e (or null event))) string)")
+
+(ert-deftest tel-types-agree-with-emacs ()
+  (let ((p (tel-test-read (concat tel-test-types tel-test-type-operators))))
+    (should (equal (tel-program-errors p) nil))
+    (let ((results (tel-diff-test-program p 60 "seed")))
+      (should (= (length results) 11))
+      (pcase-dolist (`(,item ,tested ,mismatches) results)
+        (should (equal (list (tel-item-name item) mismatches) (list (tel-item-name item) nil)))
+        (should (> tested 3))))))
+
+(ert-deftest tel-types-theorems ()
+  (let ((r (tel-check-program (tel-test-read (concat tel-test-types tel-test-type-operators "
+\(tel-theorem by-event ((e event) (n nat)) :prop (<= (ev e n) (+ n 7))
+  :by ((unfold ev) (cases e (enable (simp)) (disable (simp)) (tick (simp)) (a-b (simp)))))
+\(tel-theorem by-slots ((s spinner)) :prop (> (spinner-count (st s 'tick)) 0)
+  :by (cases s ((make-spinner mode count owner) (cases mode (t (simp st)) (nil (simp st))))))
+\(tel-theorem found ((xs (list nat)) (n nat))
+  :prop (implies (fi xs n) (exists ((k nat)) (and (equal (fi xs n) k) (> k n))))
+  :by ((intro h) (cases (fi xs n) :as e (nil (simp-all))
+                        ((some k) (exists k) (constructor) (goal (rfl))
+                         (goal (lean \"clear h
+                                       fun_induction fi xs n <;> simp_all <;> grind\"))))))"))))) 
+    (should (equal (plist-get r :diagnostics) nil))
+    (should (equal (plist-get r :exit) 0))))
+
+(defconst tel-test-variants "
+\(tel-type action (or stop (move int) (say string (or null nat)) (both action action)))
+\(tel-type tree (or leaf (node tree nat tree)))
+\(defun size (tr) (pcase tr ('leaf 0) (`(node ,l ,_ ,r) (+ 1 (size l) (size r)))))
+\(tel-declare size ((tr tree)) nat)
+\(defun flat (tr) (pcase tr ('leaf nil) (`(node ,l ,x ,r) (append (flat l) (cons x (flat r))))))
+\(tel-declare flat ((tr tree)) (list nat))
+\(defun mirror (tr) (pcase tr (`(node ,l ,x ,r) `(node ,(mirror r) ,x ,(mirror l))) (_ 'leaf)))
+\(tel-declare mirror ((tr tree)) tree)
+\(defun act (a n)
+  (pcase a ('stop (list 'move n)) (`(move 0) 'stop) (`(move ,k) (if (eq a 'stop) a (list 'move (- k 1))))
+    (`(say \"x\" ,_) '(both stop (move -1))) (`(say ,s nil) (list 'say (concat s \"!\") n))
+    (`(both (move ,i) ,_) `(move ,(+ i 1))) (_ a)))
+\(tel-declare act ((a action) (n nat)) action)
+\(defun count-stops (a) (pcase a ('stop 1) (`(both ,x ,y) (+ (count-stops x) (count-stops y))) (_ 0)))
+\(tel-declare count-stops ((a action)) nat)
+\(defun first-move (as) (pcase as (`((move ,k) . ,_) k) (`(,_ . ,rest) (first-move rest))))"
+  "Functions on symbols and tagged lists.")
+
+(ert-deftest tel-variants-agree-with-emacs ()
+  (let ((p (tel-test-read tel-test-variants)))
+    (should (equal (tel-program-errors p) nil))
+    (let ((results (tel-diff-test-program p 80 "seed")))
+      (should (= (length results) 5))
+      (pcase-dolist (`(,item ,tested ,mismatches) results)
+        (should (equal (list (tel-item-name item) mismatches) (list (tel-item-name item) nil)))
+        (should (> tested 10))))))
+
+(ert-deftest tel-variants-theorems ()
+  (let ((r (tel-check-program (tel-test-read (concat tel-test-variants "
+\(tel-theorem size-flat ((tr tree)) :prop (= (length (flat tr)) (size tr))
+  :by (induction tr (leaf (rfl)) ((node l x r hl hr) (simp flat size hl hr) (omega))))
+\(tel-theorem mirror-twice ((tr tree)) :prop (equal (mirror (mirror tr)) tr)
+  :by (induction tr (leaf (rfl)) ((node l x r hl hr) (simp mirror hl hr))))
+\(tel-theorem unique () :prop (lean \"List.Nodup\" (flat '(node leaf 1 (node leaf 2 leaf)))) :by (decide))
+\(tel-theorem moves ((n nat)) :prop (equal (act 'stop n) `(move ,n)) :by (simp act))"))))) 
+    (should (equal (plist-get r :diagnostics) nil))
+    (should (equal (plist-get r :exit) 0))))
+
+(defconst tel-test-other "
+\(tel-type ty (or nat null (list (or null ty)) :other))
+\(defun named-p (x) (pcase x ((or 'nat 'null) nil) ('foo t) (`(list ,_) nil) (_ t)))
+\(tel-declare named-p ((x ty)) bool)
+\(defun depth (x)
+  (pcase x ('nil 0) (`(list ,e) (1+ (depth e))) (y (if (named-p y) 1 0))))
+\(tel-declare depth ((x (or null ty))) nat)
+\(defun join (a b)
+  (pcase a
+    ('nil b)
+    (`(list ,x) (pcase b (`(list ,y) (list 'list (join x y))) (_ a)))
+    (_ a)))
+\(tel-declare join ((a (or null ty)) (b (or null ty))) (or null ty))"
+  "A variant with :other, and pcase on a variant or nil.")
+
+(ert-deftest tel-other-and-nil-agree-with-emacs ()
+  (let ((p (tel-test-read tel-test-other)))
+    (should (equal (tel-program-errors p) nil))
+    (let ((results (tel-diff-test-program p 80 "seed")))
+      (should (= (length results) 3))
+      (pcase-dolist (`(,item ,tested ,mismatches) results)
+        (should (equal (list (tel-item-name item) mismatches) (list (tel-item-name item) nil)))
+        (should (> tested 4))))))
+
+(ert-deftest tel-other-and-nil-theorems ()
+  (let ((r (tel-check-program (tel-test-read (concat tel-test-other "
+\(tel-theorem foo () :prop (equal (depth '(list (list foo))) 3) :by ((simp depth named-p)))
+\(tel-theorem bar () :prop (not (named-p 'nat)) :by (decide))
+\(tel-theorem join-nil ((a (or null ty))) :prop (equal (join a nil) a)
+  :by ((unfold join) (split) (all-goals (simp))))"))))) 
+    (should (equal (plist-get r :diagnostics) nil))
+    (should (equal (plist-get r :exit) 0))))
+
+(ert-deftest tel-types-rejections ()
+  (pcase-dolist
+      (`(,text ,message)
+       '(("(tel-type e (member))" "expected (tel-type")
+         ("(tel-type e (or a (a nat)))" "same Lean name")
+         ("(tel-type e (or (a)))" "expected SYMBOL, (SYMBOL TYPE...) or :other")
+         ("(tel-type e (or a (b nat) :other)) (defun f () (list :other \"x\")) (tel-declare f () e)"
+          "is not a value of type e")
+         ("(tel-type e (or a (b nat))) (defun f (x) (pcase x (`(b ,n ,m) n) (_ 1))) (tel-declare f ((x e)) nat)" "not a pattern for type e")
+         ("(tel-type e (or a (b nat))) (defun f () (list 'b)) (tel-declare f () e)" "is not a value of type e")
+         ("(tel-type e (member a nil))" "other than nil")
+         ("(tel-type e (member a-b a_b))" "same Lean name")
+         ("(tel-type s (struct (x nat)))" "one cl-defstruct")
+         ("(cl-defstruct s y) (tel-type s (struct (x nat)))" "slots differ")
+         ("(cl-defstruct (s (:include r)) x) (tel-type s (struct (x nat)))" "option (:include r)")
+         ("(cl-defstruct s x) (tel-type s (struct (x nat)))
+(defun f () (make-s)) (tel-declare f () s)" "needs a value for :x")
+         ("(tel-type e (member a b)) (defun f (x) (if x 1 2)) (tel-declare f ((x e)) nat)"
+          "never nil")
+         ("(tel-type e (member a b)) (defun f () 'c) (tel-declare f () e)" "not a value of type e")
+         ("(tel-type e (member a)) (tel-type d (member a)) (defun f () (eq 'a 'a)) (tel-declare f () bool)"
+          "cannot tell the type")
+         ("(defun f (x) (pcase x ((pred natnump) 1))) (tel-declare f ((x nat)) (or null nat))"
+          "unsupported pattern")
+         ("(defun f (x) (eq x \"a\")) (tel-declare f ((x string)) bool)" "use equal")))
+    (let ((errors (tel-test-errors text)))
+      (should errors)
+      (should (string-match-p (regexp-quote message) (nth 2 (car errors))))))
+  ;; nil where a number is needed is a side condition.
+  (let* ((r (tel-check-program (tel-test-read "(defun f (x) (+ x 1))
+\(tel-declare f ((x (or null nat))) nat)"))))
+    (should (equal (plist-get (car (plist-get r :diagnostics)) :message)
+                   "cannot show that x is not nil"))))
+
+;;; tel-types-test.el ends here
