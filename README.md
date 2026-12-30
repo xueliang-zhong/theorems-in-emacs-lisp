@@ -201,7 +201,10 @@ its `:termination-by` and the `:requires` that holds on each round. A
 ```
 
 where `chain-loop` is a theorem about `chain/dolist-step` proved by
-`fun-induction`. Some limits:
+`fun-induction`. A generated loop function is an ordinary declared function:
+`(rw (chain/dolist-step steps rest from found))` unfolds one call through its
+equation, and `(unfold chain/dolist-step)` unfolds it in the goal; neither needs
+the Lean name `«...».eq_def`. Some limits:
 
 - `nreverse` is read as `reverse` only where the two cannot be told apart:
   on a local list that this function built with `push` and nothing else

@@ -88,3 +88,27 @@
     (should (equal (plist-get r :diagnostics) nil))))
 
 ;;; tel-loop-test.el ends here
+
+(ert-deftest tel-loop-generated-functions-are-unfoldable ()
+  "Generated loop functions are ordinary declared functions: `unfold` and
+`rw` reach their equations without French quotes or hand-written `.eq_def`."
+  (let ((p (tel-test-read
+            (concat
+             "(defun count-up (n)\n"
+             "  (let ((i 0)) (while (< i n) (setq i (1+ i))) i))\n"
+             "(tel-declare count-up ((n nat)) nat\n"
+             "  :loops ((while :termination-by (max 0 (- n i)))))\n"
+             "(tel-theorem step ((n nat))\n"
+             "  :prop (= (count-up/while n 0) (if (< 0 n) (count-up/while n 1) 0))\n"
+             "  :by (rw (count-up/while n 0)))\n"
+             "(tel-theorem unfold-once ((n nat))\n"
+             "  :prop (= (count-up/while n 0) (count-up/while n 0))\n"
+             "  :by ((unfold count-up/while)))\n"))))
+    (should (equal (tel-program-errors p) nil))
+    (let ((proofs (mapcar (lambda (item)
+                            (mapcar (lambda (l) (string-trim (car l)))
+                                    (tel-item-proof item)))
+                          (cl-remove-if-not (lambda (i) (eq (tel-item-kind i) 'theorem))
+                                            (tel-program-items p)))))
+      (should (member (list "rw [«count-up/while».eq_def n (0 : Nat)]") proofs))
+      (should (member (list "unfold «count-up/while»" "try dsimp only") proofs)))))
