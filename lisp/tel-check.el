@@ -294,9 +294,16 @@ and the AXIOMS that the theorem uses.  Return nil if nothing is."
                  :then (not (null (tel--axiom-problem nil axioms))))
   :by ((intro h) (unfold tel--axiom-problem) (simp h)))
 
-(defun tel--judge (report)
-  "Return the problem that the verifier REPORT (NAME PROBLEM AXIOMS) shows."
-  (tel--axiom-problem (nth 1 report) (nth 2 report)))
+(defun tel--judge (problem axioms)
+  "Return what is wrong with a theorem, given PROBLEM and AXIOMS."
+  (tel--axiom-problem problem axioms))
+(tel-declare tel--judge ((problem (or null string)) (axioms (list string)))
+  (or null string))
+
+(tel-theorem judge-is-axiom-problem ((problem (or null string)) (axioms (list string)))
+  :prop (equal (tel--judge problem axioms)
+               (tel--axiom-problem problem axioms))
+  :by (simp tel--judge))
 
 (defun tel--check-in (dir program)
   "Check PROGRAM, using DIR for generated files.
@@ -321,7 +328,8 @@ Return (STATUSES . DIAGNOSTICS); STATUSES maps items to (STATUS . AXIOMS)."
          (provable-p (item) (and item (memq (tel-item-kind item) '(theorem declare))))
          (side-problem (item reports)
            (cl-loop for i from 1 to (length (tel-item-sides item))
-                    thereis (tel--judge (assoc (tel-side-name item i) reports))))
+                    thereis (tel--judge (nth 1 (assoc (tel-side-name item i) reports))
+                                       (nth 2 (assoc (tel-side-name item i) reports)))))
          (note (found)
            (dolist (f found)
              (cl-pushnew (cdr f) diagnostics :test #'equal)
@@ -353,7 +361,8 @@ Return (STATUSES . DIAGNOSTICS); STATUSES maps items to (STATUS . AXIOMS)."
           (dolist (item (tel--theorems program))
             (let* ((name (symbol-name (tel-item-name item)))
                    (report (assoc name reports))
-                   (problem (or (tel--judge report) (side-problem item reports))))
+                   (problem (or (tel--judge (nth 1 report) (nth 2 report))
+                           (side-problem item reports))))
               (cond
                ((assq item statuses))
                ((null (tel-item-proof item)) (push (list item 'incomplete) statuses))
