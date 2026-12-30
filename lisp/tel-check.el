@@ -382,12 +382,46 @@ Return (STATUSES . DIAGNOSTICS); STATUSES maps items to (STATUS . AXIOMS)."
                (t (push (cons item (cons 'proved (nth 2 report))) statuses)))))))
       (cons statuses (append holes diagnostics)))))
 
+(defun tel--insert-keyed (item sorted)
+  "Insert ITEM into SORTED by its (LINE . COLUMN) key, stably."
+  (if (null sorted) (list item)
+    (let ((key (car item)) (other (car (car sorted))))
+      (if (or (< (car key) (car other))
+              (and (= (car key) (car other)) (< (cdr key) (cdr other))))
+          (cons item sorted)
+        (cons (car sorted) (tel--insert-keyed item (cdr sorted)))))))
+(tel-declare tel--insert-keyed
+  ((item (cons (cons nat nat) a)) (sorted (list (cons (cons nat nat) a))))
+  (list (cons (cons nat nat) a))
+  :types (a) :termination-by (length sorted))
+
+(defun tel--sort-keyed-1 (items sorted)
+  "Insert ITEMS into SORTED by their keys, stably."
+  (if (null items) sorted
+    (tel--sort-keyed-1 (cdr items) (tel--insert-keyed (car items) sorted))))
+(tel-declare tel--sort-keyed-1
+  ((items (list (cons (cons nat nat) a))) (sorted (list (cons (cons nat nat) a))))
+  (list (cons (cons nat nat) a))
+  :types (a) :termination-by (length items))
+
+(defun tel--sort-keyed (items)
+  "Return ITEMS, pairs of (LINE . COLUMN) key and value, sorted stably."
+  (tel--sort-keyed-1 items nil))
+(tel-declare tel--sort-keyed
+  ((items (list (cons (cons nat nat) a))))
+  (list (cons (cons nat nat) a))
+  :types (a))
+
+(tel-theorem sort-keyed-empty ()
+  :prop (null (tel--sort-keyed (the (list (cons (cons nat nat) nat)) nil)))
+  :by ((unfold tel--sort-keyed tel--sort-keyed-1) (simp)))
+
 (defun tel--sort-diagnostics (diagnostics)
   "Return DIAGNOSTICS in source order."
-  (cl-sort (copy-sequence diagnostics)
-           (lambda (a b) (or (< (plist-get a :line) (plist-get b :line))
-                             (and (= (plist-get a :line) (plist-get b :line))
-                                  (< (plist-get a :column) (plist-get b :column)))))))
+  (mapcar #'cdr
+          (tel--sort-keyed
+           (mapcar (lambda (d) (cons (cons (plist-get d :line) (plist-get d :column)) d))
+                   diagnostics))))
 
 (defun tel--result (program statuses diagnostics)
   "Assemble the result for PROGRAM from STATUSES and DIAGNOSTICS."
