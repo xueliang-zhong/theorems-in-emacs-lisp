@@ -56,6 +56,12 @@ character of TEXT, or nil if escapes make it unclear."
        (have h :from (apply-fact Tel.Str.trimLeft_length text))
        (omega)))
 
+(tel-theorem dedent-width-nonnegative ((text string))
+  :prop (<= 0 (tel--dedent-width text))
+  :by ((unfold tel--dedent-width)
+       (have h :from (apply-fact Tel.Str.trimLeft_length text))
+       (omega)))
+
 (tel-theorem dedent-width-empty ()
   :prop (equal (tel--dedent-width "") 0)
   :by ((unfold tel--dedent-width) (simp)))
