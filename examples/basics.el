@@ -11,13 +11,13 @@
   :by (simp))
 
 (tel-theorem pred-succ ((n nat))
-  :prop (implies (> n 0) (= (+ (- n 1) 1) n))
+  :prop (implies (> n 0) :then (= (+ (- n 1) 1) n))
   :by ((intro h)
        (omega)))
 
 ;; Any Lean proof can be given as text.
 (tel-theorem double-negation ((p prop))
-  :prop (implies (not (not p)) p)
+  :prop (implies (not (not p)) :then p)
   :by-lean "intro h
             exact Classical.byContradiction h")
 

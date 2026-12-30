@@ -45,7 +45,7 @@ Trial division stops at the square root."
 ;; Why the square root is enough: a factor e at least d has a partner n/e
 ;; below d.
 (tel-theorem no-factor-past-the-root ((d nat) (n nat) (e nat))
-  :prop (implies (forall ((x nat)) (implies (<= 2 x) (< x d) :then (not (divides x n))))
+  :prop (implies (∀ ((x nat)) (implies (<= 2 x) (< x d) :then (not (divides x n))))
                  (< n (* d d)) (<= 2 e) (< e n)
                  :then (not (divides e n)))
   :by ((intro small root two below de)
@@ -63,9 +63,9 @@ Trial division stops at the square root."
 
 (tel-theorem least-factor-next-spec ((d nat) (n nat))
   :prop (implies (<= 2 d) (<= d n)
-                 (forall ((e nat)) (implies (<= 2 e) (< e d) :then (not (divides e n))))
+                 (∀ ((e nat)) (implies (<= 2 e) (< e d) :then (not (divides e n))))
                  :then (and (<= 2 (liouville-least-factor/next n d)) (divides (liouville-least-factor/next n d) n)
-                            (forall ((e nat)) (implies (<= 2 e) (< e (liouville-least-factor/next n d))
+                            (∀ ((e nat)) (implies (<= 2 e) (< e (liouville-least-factor/next n d))
                                                        :then (not (divides e n))))))
   :by (fun-induction (liouville-least-factor/next n d)
         ((d at-end) (grind divides %))
@@ -78,17 +78,17 @@ Trial division stops at the square root."
 
 (tel-theorem least-factor-spec ((n nat))
   :prop (implies (<= 2 n)
-                 (and (<= 2 (liouville-least-factor n)) (divides (liouville-least-factor n) n)
-                      (forall ((e nat)) (implies (<= 2 e) (< e (liouville-least-factor n)) :then (not (divides e n))))))
+                 :then (and (<= 2 (liouville-least-factor n)) (divides (liouville-least-factor n) n)
+                      (∀ ((e nat)) (implies (<= 2 e) (< e (liouville-least-factor n)) :then (not (divides e n))))))
   :by ((intro h) (unfold liouville-least-factor) (apply (least-factor-next-spec 2 n)) (all-goals (omega))))
 
 (tel-theorem least-factor-at-least-two ((n nat))
-  :prop (implies (<= 2 n) (<= 2 (liouville-least-factor n)))
+  :prop (implies (<= 2 n) :then (<= 2 (liouville-least-factor n)))
   :by ((intro h) (obtain (two rest) (least-factor-spec n h)) (exact two)))
 
 (tel-theorem least-factor-unique ((n nat) (q nat))
   :prop (implies (<= 2 n) (<= 2 q) (divides q n)
-                 (forall ((e nat)) (implies (<= 2 e) (< e q) :then (not (divides e n))))
+                 (∀ ((e nat)) (implies (<= 2 e) (< e q) :then (not (divides e n))))
                  :then (= (liouville-least-factor n) q))
   :by ((intro h a b c) (have s :from (least-factor-spec n h)) (grind)))
 
@@ -104,7 +104,7 @@ Trial division stops at the square root."
 (tel-declare liouville ((n nat)) int)
 
 (tel-theorem omega-prime-times ((m nat))
-  :prop (forall ((p nat) (k nat))
+  :prop (∀ ((p nat) (k nat))
           (implies (liouville-prime-p p) (<= 1 k) (<= k m) :then (= (liouville-omega-count (* p k)) (+ 1 (liouville-omega-count k)))))
   :by (induction m
         (zero (intro p k hp hk hm) (omega))
@@ -157,7 +157,7 @@ Trial division stops at the square root."
 ;;;; Lambda is completely multiplicative
 
 (tel-theorem least-factor-prime ((n nat))
-  :prop (implies (<= 2 n) (liouville-prime-p (liouville-least-factor n)))
+  :prop (implies (<= 2 n) :then (liouville-prime-p (liouville-least-factor n)))
   :by ((intro h)
        (obtain (two (d least)) (least-factor-spec n h))
        (have u (= (liouville-least-factor (liouville-least-factor n)) (liouville-least-factor n))
@@ -166,7 +166,7 @@ Trial division stops at the square root."
        (simp liouville-prime-p u two)))
 
 (tel-theorem omega-mul ((m nat))
-  :prop (forall ((x nat) (k nat))
+  :prop (∀ ((x nat) (k nat))
           (implies (<= 1 x) (<= x m) (<= 1 k)
                    :then (= (liouville-omega-count (* x k)) (+ (liouville-omega-count x) (liouville-omega-count k)))))
   :by (induction m
@@ -218,7 +218,7 @@ Trial division stops at the square root."
 (tel-theorem multiples ((c nat) (k nat) (x nat) (y nat) (u nat) (v nat))
   :prop (implies (<= 1 k) (<= 1 x) (<= 1 y) (<= 1 u) (<= 1 v) (= (+ x y) c) (= (+ u v) c)
                  (liouville-both-even x y) (liouville-both-odd u v)
-                 :then (exists ((a nat) (b nat)) (liouville-split-p (* c k) a b)))
+                 :then (∃ ((a nat) (b nat)) (liouville-split-p (* c k) a b)))
   :by ((intro hk hx hy hu hv sxy suv ev od)
        (have mx :from (liouville-mul x k hx hk)) (have my :from (liouville-mul y k hy hk))
        (have mu :from (liouville-mul u k hu hk)) (have mv :from (liouville-mul v k hv hk))
@@ -238,17 +238,17 @@ Trial division stops at the square root."
   :prop (implies (<= 1 k) (= (liouville k) -1) :then (liouville-split-p (* 2 k) k k))
   :by ((intro h e) (simp liouville-split-p liouville-both-odd e) (omega)))
 
-(tel-theorem fives ((k nat)) :prop (implies (<= 1 k) (exists ((a nat) (b nat)) (liouville-split-p (* 5 k) a b)))
+(tel-theorem fives ((k nat)) :prop (implies (<= 1 k) :then (∃ ((a nat) (b nat)) (liouville-split-p (* 5 k) a b)))
   :by ((intro h) (apply (multiples 5 k 1 4 2 3 h)) (all-goals (decide))))
-(tel-theorem sevens ((k nat)) :prop (implies (<= 1 k) (exists ((a nat) (b nat)) (liouville-split-p (* 7 k) a b)))
+(tel-theorem sevens ((k nat)) :prop (implies (<= 1 k) :then (∃ ((a nat) (b nat)) (liouville-split-p (* 7 k) a b)))
   :by ((intro h) (apply (multiples 7 k 1 6 2 5 h)) (all-goals (decide))))
-(tel-theorem eights ((k nat)) :prop (implies (<= 1 k) (exists ((a nat) (b nat)) (liouville-split-p (* 8 k) a b)))
+(tel-theorem eights ((k nat)) :prop (implies (<= 1 k) :then (∃ ((a nat) (b nat)) (liouville-split-p (* 8 k) a b)))
   :by ((intro h) (apply (multiples 8 k 4 4 3 5 h)) (all-goals (decide))))
-(tel-theorem elevens ((k nat)) :prop (implies (<= 1 k) (exists ((a nat) (b nat)) (liouville-split-p (* 11 k) a b)))
+(tel-theorem elevens ((k nat)) :prop (implies (<= 1 k) :then (∃ ((a nat) (b nat)) (liouville-split-p (* 11 k) a b)))
   :by ((intro h) (apply (multiples 11 k 1 10 3 8 h)) (all-goals (decide))))
-(tel-theorem thirteens ((k nat)) :prop (implies (<= 1 k) (exists ((a nat) (b nat)) (liouville-split-p (* 13 k) a b)))
+(tel-theorem thirteens ((k nat)) :prop (implies (<= 1 k) :then (∃ ((a nat) (b nat)) (liouville-split-p (* 13 k) a b)))
   :by ((intro h) (apply (multiples 13 k 4 9 2 11 h)) (all-goals (decide))))
-(tel-theorem seventeens ((k nat)) :prop (implies (<= 1 k) (exists ((a nat) (b nat)) (liouville-split-p (* 17 k) a b)))
+(tel-theorem seventeens ((k nat)) :prop (implies (<= 1 k) :then (∃ ((a nat) (b nat)) (liouville-split-p (* 17 k) a b)))
   :by ((intro h) (apply (multiples 17 k 1 16 5 12 h)) (all-goals (decide))))
 
 ;;;; Every even N up to a bound, by computation
@@ -273,7 +273,7 @@ Trial division stops at the square root."
 
 (tel-theorem has-split-sound ((n nat) (a nat))
   :prop (implies (liouville-has-split/next n a)
-                 (exists ((b nat)) (and (<= a b) (< b n) (liouville-both-odd b (- n b)))))
+                 :then (∃ ((b nat)) (and (<= a b) (< b n) (liouville-both-odd b (- n b)))))
   :by ((fun-induction (liouville-has-split/next n a)) (all-goals (grind))))
 
 (tel-theorem all-split-sound ((n nat) (start nat) (m nat))
@@ -285,7 +285,7 @@ Trial division stops at the square root."
 
 (tel-theorem small ((n nat))
   :prop (implies (<= 4 n) (<= n 200) (= (% n 2) 0)
-                 :then (exists ((a nat) (b nat)) (liouville-split-p n a b)))
+                 :then (∃ ((a nat) (b nat)) (liouville-split-p n a b)))
   :by ((intro a b c)
        (have all :from up-to-two-hundred) (unfold liouville-all-split :at all)
        (have h :from (all-split-sound 200 4 n all a b c)) (unfold liouville-has-split :at h)
@@ -294,8 +294,8 @@ Trial division stops at the square root."
 
 ;; The open problem itself, stated and not proved.
 (tel-theorem liouville-goldbach ()
-  :prop (forall ((n nat))
+  :prop (∀ ((n nat))
           (implies (= (% n 2) 0) (<= 4 n)
-                   :then (exists ((a nat) (b nat)) (liouville-split-p n a b)))))
+                   :then (∃ ((a nat) (b nat)) (liouville-split-p n a b)))))
 
 ;;; liouville.el ends here

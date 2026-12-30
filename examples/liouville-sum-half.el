@@ -40,7 +40,7 @@ Trial division stops at the square root."
   :loops ((next ((d nat)) nat :requires (> d 0) :termination-by (max 0 (- n d)))))
 
 (tel-theorem riemann-no-factor-past-the-root ((d nat) (n nat) (e nat))
-  :prop (implies (forall ((x nat)) (implies (<= 2 x) (< x d) :then (not (divides x n))))
+  :prop (implies (∀ ((x nat)) (implies (<= 2 x) (< x d) :then (not (divides x n))))
                  (< n (* d d)) (<= 2 e) (< e n)
                  :then (not (divides e n)))
   :by ((intro small root two below de)
@@ -59,10 +59,10 @@ Trial division stops at the square root."
 
 (tel-theorem riemann-least-factor-next-spec ((d nat) (n nat))
   :prop (implies (<= 2 d) (<= d n)
-                 (forall ((e nat)) (implies (<= 2 e) (< e d) :then (not (divides e n))))
+                 (∀ ((e nat)) (implies (<= 2 e) (< e d) :then (not (divides e n))))
                  :then (and (<= 2 (riemann-least-factor/next n d))
                             (divides (riemann-least-factor/next n d) n)
-                            (forall ((e nat))
+                            (∀ ((e nat))
                               (implies (<= 2 e) (< e (riemann-least-factor/next n d))
                                        :then (not (divides e n))))))
   :by (fun-induction (riemann-least-factor/next n d)
@@ -76,9 +76,9 @@ Trial division stops at the square root."
 
 (tel-theorem riemann-least-factor-spec ((n nat))
   :prop (implies (<= 2 n)
-                 (and (<= 2 (riemann-least-factor n))
+                 :then (and (<= 2 (riemann-least-factor n))
                       (divides (riemann-least-factor n) n)
-                      (forall ((e nat))
+                      (∀ ((e nat))
                         (implies (<= 2 e) (< e (riemann-least-factor n))
                                  :then (not (divides e n))))))
   :by ((intro h)
@@ -87,12 +87,12 @@ Trial division stops at the square root."
        (all-goals (omega))))
 
 (tel-theorem riemann-least-factor-at-least-two ((n nat))
-  :prop (implies (<= 2 n) (<= 2 (riemann-least-factor n)))
+  :prop (implies (<= 2 n) :then (<= 2 (riemann-least-factor n)))
   :by ((intro h) (obtain (two rest) (riemann-least-factor-spec n h)) (exact two)))
 
 (tel-theorem riemann-least-factor-unique ((n nat) (q nat))
   :prop (implies (<= 2 n) (<= 2 q) (divides q n)
-                 (forall ((e nat)) (implies (<= 2 e) (< e q) :then (not (divides e n))))
+                 (∀ ((e nat)) (implies (<= 2 e) (< e q) :then (not (divides e n))))
                  :then (= (riemann-least-factor n) q))
   :by ((intro h a b c) (have s :from (riemann-least-factor-spec n h)) (grind)))
 
@@ -112,7 +112,7 @@ Trial division stops at the square root."
   :using ((riemann-least-factor-at-least-two n)))
 
 (tel-theorem riemann-least-factor-prime ((n nat))
-  :prop (implies (<= 2 n) (riemann-prime-p (riemann-least-factor n)))
+  :prop (implies (<= 2 n) :then (riemann-prime-p (riemann-least-factor n)))
   :by ((intro h)
        (obtain (two (d least)) (riemann-least-factor-spec n h))
        (have u (= (riemann-least-factor (riemann-least-factor n)) (riemann-least-factor n))
@@ -122,7 +122,7 @@ Trial division stops at the square root."
        (simp riemann-prime-p u two)))
 
 (tel-theorem riemann-omega-prime-times ((m nat))
-  :prop (forall ((p nat) (k nat))
+  :prop (∀ ((p nat) (k nat))
           (implies (riemann-prime-p p) (<= 1 k) (<= k m)
                    :then (= (riemann-omega-count (* p k)) (+ 1 (riemann-omega-count k)))))
   :by (induction m
@@ -186,7 +186,7 @@ Trial division stops at the square root."
   :by (decide))
 
 (tel-theorem riemann-liouville-twice ((n nat))
-  :prop (implies (<= 1 n) (= (riemann-liouville (* 2 n)) (- (riemann-liouville n))))
+  :prop (implies (<= 1 n) :then (= (riemann-liouville (* 2 n)) (- (riemann-liouville n))))
   :by ((intro h)
        (have p :from riemann-two-prime)
        (have le (<= n n) :by (omega))
@@ -307,7 +307,7 @@ Trial division stops at the square root."
 
 (tel-theorem riemann-odd-interval-bound ((m nat) (n nat))
   :prop (implies (<= m n)
-                 (and (<= (- (- (riemann-odd-count n) (riemann-odd-count m)))
+                 :then (and (<= (- (- (riemann-odd-count n) (riemann-odd-count m)))
                           (- (riemann-odd-sum n) (riemann-odd-sum m)))
                       (<= (- (riemann-odd-sum n) (riemann-odd-sum m))
                           (- (riemann-odd-count n) (riemann-odd-count m)))))

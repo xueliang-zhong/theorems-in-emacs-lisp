@@ -14,8 +14,8 @@
   bool)
 
 (tel-theorem cantor-diagonal ((f (function (nat) (function (nat) bool))))
-  :prop (forall ((k nat))
-          (exists ((n nat))
+  :prop (∀ ((k nat))
+          (∃ ((n nat))
             (not (iff (cantor-diagonal-bit f n)
                       (funcall (funcall f k) n)))))
   :by ((intro k)

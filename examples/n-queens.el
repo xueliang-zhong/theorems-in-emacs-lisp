@@ -63,7 +63,7 @@
 
 (tel-theorem queens-fits-not-member ((col nat) (dist nat) (rest (list nat)))
   :prop (implies (queens-fits col dist rest)
-                 (not (member col rest)))
+                 :then (not (member col rest)))
   :by ((intro h)
        (induction rest :generalizing (dist)
          (nil (grind))
@@ -72,7 +72,7 @@
           (grind)))))
 
 (tel-theorem queens-safe-distinct ((qs (list nat)))
-  :prop (implies (queens-safe qs) (distinct-p qs))
+  :prop (implies (queens-safe qs) :then (distinct-p qs))
   :by ((intro h)
        (induction qs
          (nil (grind))
@@ -224,7 +224,7 @@
        (grind)))
 
 (tel-theorem queens-solution-distinct ((n nat) (qs (list nat)))
-  :prop (implies (queens-solution-p n qs) (distinct-p qs))
+  :prop (implies (queens-solution-p n qs) :then (distinct-p qs))
   :by ((intro h)
        (simp queens-solution-p :at h)
        (grind queens-safe-distinct)))

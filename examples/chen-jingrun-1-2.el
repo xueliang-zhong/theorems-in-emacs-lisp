@@ -34,7 +34,7 @@ Trial division stops at the square root."
   :loops ((next ((d nat)) nat :requires (> d 0) :termination-by (max 0 (- n d)))))
 
 (tel-theorem chen-no-factor-past-the-root ((d nat) (n nat) (e nat))
-  :prop (implies (forall ((x nat)) (implies (<= 2 x) (< x d) :then (not (divides x n))))
+  :prop (implies (∀ ((x nat)) (implies (<= 2 x) (< x d) :then (not (divides x n))))
                  (< n (* d d)) (<= 2 e) (< e n)
                  :then (not (divides e n)))
   :by ((intro small root two below de)
@@ -53,10 +53,10 @@ Trial division stops at the square root."
 
 (tel-theorem chen-least-factor-next-spec ((d nat) (n nat))
   :prop (implies (<= 2 d) (<= d n)
-                 (forall ((e nat)) (implies (<= 2 e) (< e d) :then (not (divides e n))))
+                 (∀ ((e nat)) (implies (<= 2 e) (< e d) :then (not (divides e n))))
                  :then (and (<= 2 (chen-least-factor/next n d))
                             (divides (chen-least-factor/next n d) n)
-                            (forall ((e nat))
+                            (∀ ((e nat))
                               (implies (<= 2 e) (< e (chen-least-factor/next n d))
                                        :then (not (divides e n))))))
   :by (fun-induction (chen-least-factor/next n d)
@@ -70,9 +70,9 @@ Trial division stops at the square root."
 
 (tel-theorem chen-least-factor-spec ((n nat))
   :prop (implies (<= 2 n)
-                 (and (<= 2 (chen-least-factor n))
+                 :then (and (<= 2 (chen-least-factor n))
                       (divides (chen-least-factor n) n)
-                      (forall ((e nat))
+                      (∀ ((e nat))
                         (implies (<= 2 e) (< e (chen-least-factor n))
                                  :then (not (divides e n))))))
   :by ((intro h)
@@ -81,12 +81,12 @@ Trial division stops at the square root."
        (all-goals (omega))))
 
 (tel-theorem chen-least-factor-at-least-two ((n nat))
-  :prop (implies (<= 2 n) (<= 2 (chen-least-factor n)))
+  :prop (implies (<= 2 n) :then (<= 2 (chen-least-factor n)))
   :by ((intro h) (obtain (two rest) (chen-least-factor-spec n h)) (exact two)))
 
 (tel-theorem chen-least-factor-unique ((n nat) (q nat))
   :prop (implies (<= 2 n) (<= 2 q) (divides q n)
-                 (forall ((e nat)) (implies (<= 2 e) (< e q) :then (not (divides e n))))
+                 (∀ ((e nat)) (implies (<= 2 e) (< e q) :then (not (divides e n))))
                  :then (= (chen-least-factor n) q))
   :by ((intro h a b c) (have s :from (chen-least-factor-spec n h)) (grind)))
 
@@ -106,7 +106,7 @@ Trial division stops at the square root."
   :using ((chen-least-factor-at-least-two n)))
 
 (tel-theorem chen-prime-omega-one ((p nat))
-  :prop (implies (chen-prime-p p) (= (chen-omega-count p) 1))
+  :prop (implies (chen-prime-p p) :then (= (chen-omega-count p) 1))
   :by ((intro h)
        (have hp :from h)
        (simp chen-prime-p :at hp)
@@ -137,7 +137,7 @@ Trial division stops at the square root."
 
 (tel-theorem chen-from-goldbach ((n nat) (p nat) (q nat))
   :prop (implies (chen-goldbach-p n p q)
-                 (exists ((a nat) (b nat)) (chen-split-p n a b)))
+                 :then (∃ ((a nat) (b nat)) (chen-split-p n a b)))
   :by ((intro h)
        (simp chen-goldbach-p :at h)
        (obtain (sum pp qq) h)
@@ -169,7 +169,7 @@ Trial division stops at the square root."
 
 (tel-theorem chen-has-split-sound ((n nat) (p nat))
   :prop (implies (chen-has-split/next n p)
-                 (exists ((a nat) (b nat)) (chen-split-p n a b)))
+                 :then (∃ ((a nat) (b nat)) (chen-split-p n a b)))
   :by (fun-induction (chen-has-split/next n p)
         (((x nat) at-end) (intro h) (grind))
         (((x nat) not-end hit)
@@ -194,7 +194,7 @@ Trial division stops at the square root."
 
 (tel-theorem chen-small ((n nat))
   :prop (implies (<= 4 n) (<= n 200) (= (% n 2) 0)
-                 :then (exists ((p nat) (m nat)) (chen-split-p n p m)))
+                 :then (∃ ((p nat) (m nat)) (chen-split-p n p m)))
   :by ((intro a b c)
        (have all :from chen-up-to-two-hundred)
        (unfold chen-all-split :at all)
@@ -208,8 +208,8 @@ Trial division stops at the square root."
 ;; Chen proved this for all sufficiently large even N.  The finite range
 ;; above is only 4..200; the full theorem is left as a statement here.
 (tel-theorem chen-one-plus-two ()
-  :prop (forall ((n nat))
+  :prop (∀ ((n nat))
           (implies (= (% n 2) 0) (<= 4 n)
-                   :then (exists ((p nat) (m nat)) (chen-split-p n p m)))))
+                   :then (∃ ((p nat) (m nat)) (chen-split-p n p m)))))
 
 ;;; chen-jingrun-1-2.el ends here

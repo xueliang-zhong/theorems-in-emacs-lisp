@@ -39,7 +39,7 @@
 
 (tel-theorem handshaking-even-odd ((xs (list nat)))
   :prop (implies (= (% (degree-sum xs) 2) 0)
-                 (= (% (odd-degree-count xs) 2) 0))
+                 :then (= (% (odd-degree-count xs) 2) 0))
   :by ((intro h)
        (have p :from (handshaking-parity xs))
        (omega)))

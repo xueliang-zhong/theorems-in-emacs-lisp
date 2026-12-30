@@ -53,7 +53,7 @@
   :requires (/= b 0))
 
 (tel-theorem my-ratio-half ((a int))
-  :prop (implies (>= a 0) (= (my-ratio a 2) (my-half a)))
+  :prop (implies (>= a 0) :then (= (my-ratio a 2) (my-half a)))
   :by ((intro h)
        (have q-positive (>= (/ a 2) 0) :by (omega))
        (unfold my-ratio my-half)
@@ -63,7 +63,7 @@
 ;; The theorem above is only about a >= 0; this one covers every input.
 ;; tel mutate found that the branch for a negative quotient had none.
 (tel-theorem my-ratio-is-abs ((a int) (b int))
-  :prop (implies (/= b 0) (= (my-ratio a b) (abs (/ a b))))
+  :prop (implies (/= b 0) :then (= (my-ratio a b) (abs (/ a b))))
   :by ((intro h) (unfold my-ratio) (split (n (omega)) (p (omega)))))
 
 ;;; sum.el ends here

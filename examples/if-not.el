@@ -15,7 +15,7 @@
 ;; The branches have to change places; this shows that the model can tell.
 ;; The counterexample speaks about the model itself, hence the Lean text.
 (tel-theorem if-not-needs-swap ()
-  :prop (not (forall ((c expr) (a expr) (b expr))
+  :prop (not (∀ ((c expr) (a expr) (b expr))
                (same-eval `(if (not ,c) ,a ,b)
                           `(if ,c ,a ,b))))
   :by-lean "intro h
