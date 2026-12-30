@@ -79,6 +79,10 @@ makes, which are run against Lean's."
   :prop (<= (car (tel--regex-clamped p string)) (car p))
   :by ((unfold tel--regex-clamped) (omega)))
 
+(tel-theorem regex-clamped-end-le ((p (cons nat nat)) (string string))
+  :prop (<= (cdr (tel--regex-clamped p string)) (cdr p))
+  :by ((unfold tel--regex-clamped) (omega)))
+
 (tel-theorem regex-clamped-inside ((a nat) (b nat) (string string))
   :prop (implies (and (<= a b) (<= b (length string)))
                  :then (equal (tel--regex-clamped (cons a b) string)
