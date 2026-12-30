@@ -152,13 +152,22 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
   :prop (equal (tel-cli--digits-value (list 49)) 1)
   :by (decide))
 
+(tel-theorem digits-value-twelve ()
+  :prop (equal (tel-cli--digits-value (list 50 49)) 12)
+  :by ((rw (tel-cli--digits-value (list 50 49)))
+       (simp)
+       (rw (tel-cli--digits-value (list 49)))
+       (simp)
+       (rw (tel-cli--digits-value nil))
+       (simp)))
+
 (defun tel-cli--natural-or-nil (options flag fallback)
   "Return the number given for FLAG in OPTIONS, FALLBACK if absent, or nil."
   (let ((entry (assoc flag options)))
     (if entry
         (let ((value (cdr entry)))
           (if (tel-cli--positive-number-p value)
-              (tel-cli--digits-value (string-to-list value))
+              (tel-cli--digits-value (reverse (string-to-list value)))
             nil))
       fallback)))
 (tel-declare tel-cli--natural-or-nil
