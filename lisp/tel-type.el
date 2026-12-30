@@ -357,6 +357,10 @@ The type `null' is that of nil itself, which fits several types."
   :prop (not (tel--without-nil-p (tel--join-null type)))
   :by ((unfold tel--join-null) (split) (all-goals (simp-all tel--without-nil-p))))
 
+(tel-theorem join-null-idempotent ((type tel-ty))
+  :prop (equal (tel--join-null (tel--join-null type)) (tel--join-null type))
+  :by ((unfold tel--join-null) (split) (all-goals (simp-all tel--without-nil-p))))
+
 (tel-theorem join-null-keeps ((type tel-ty))
   :prop (implies (not (tel--without-nil-p type)) :then (equal (tel--join-null type) type))
   :by ((grind tel--join-null)))
