@@ -332,14 +332,14 @@ Return nil if FACT is not a property.  OP is the tactic that uses it;
 (defconst tel--omega-bundles '(* / min max -)
   "Arithmetic facts that `omega` falls back to `grind` with.")
 
-(defun tel--default-grind-facts ()
-  "Return the Lean fact names that `omega` gives its `grind` fallback."
-  (string-join
-   (delete-dups
-    (cl-loop for key in tel--omega-bundles
-             for bundle = (assq key tel--fact-bundles)
-             append (mapcar #'symbol-name (nth 1 bundle))))
-   ", "))
+(defun tel--join-facts (facts)
+  "Return the Lean fact names FACTS joined for a tactic."
+  (string-join facts ", "))
+(tel-declare tel--join-facts ((facts (list string))) string)
+
+(tel-theorem join-facts-empty ()
+  :prop (equal (tel--join-facts nil) "")
+  :by (simp tel--join-facts))
 
 (defun tel--fact-list (facts env &optional rewrite op)
   "Return the Lean text for the list FACTS in ENV; it is empty for none.
@@ -844,7 +844,11 @@ Return (LINES . ENV), with ENV as it is for the next tactic."
        ;; always understands, but grind with the arithmetic facts does.
        ;; The last alternative gives omega's error message.
        (one (format "first | omega | grind [%s] | omega"
-                    (tel--default-grind-facts))))
+                    (tel--join-facts
+                     (delete-dups
+                      (cl-loop for key in tel--omega-bundles
+                               for bundle = (assq key tel--fact-bundles)
+                               append (mapcar #'symbol-name (nth 1 bundle))))))))
       (`(intro . ,(and names (pred identity)))
        (pcase-let ((`(,inner . ,lean-names) (tel--introduce-all names env)))
          (setq env inner)
