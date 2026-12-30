@@ -82,6 +82,11 @@ makes, which are run against Lean's."
   :by ((intro h) (obtain (hab hb) h)
        (unfold tel--regex-clamped) (simp hab hb)))
 
+(tel-theorem regex-clamped-idempotent ((p (cons nat nat)) (string string))
+  :prop (equal (tel--regex-clamped (tel--regex-clamped p string) string)
+               (tel--regex-clamped p string))
+  :by ((unfold tel--regex-clamped) (simp)))
+
 (defun tel--regex-group (data n string &optional _form)
   "Group N of DATA in STRING, as `match-string', or nil."
   (when-let* ((p (nth n data)))
