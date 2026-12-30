@@ -765,6 +765,11 @@ The facts of :using are about the arguments, so these are named first."
   :prop (equal (tel--side-proof-of nil parameters) tel--side-proof)
   :by (simp tel--side-proof-of))
 
+(tel-theorem side-proof-using-prefix ((using (list string)) (parameters (list string)))
+  :prop (implies (consp using)
+                 :then (string-prefix-p "by\n" (tel--side-proof-of using parameters)))
+  :by ((intro h) (unfold tel--side-proof-of) (simp h)))
+
 (defun tel--item-texts (item)
   "Return the pieces of Lean text that ITEM produces."
   (append (list (or (tel-item-head item) ""))
