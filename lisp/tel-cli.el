@@ -106,6 +106,11 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
   :prop (equal (tel-cli--parse nil flags) (list 'err "no file given"))
   :by ((unfold tel-cli--parse) (simp tel-cli--parse-args)))
 
+(tel-theorem parse-one-file ()
+  :prop (equal (tel-cli--parse (list "a.el") nil)
+               (list 'ok nil (list "a.el")))
+  :by (decide))
+
 (defmacro tel-cli--with-parsed (form options files &rest body)
   "Bind OPTIONS and FILES from FORM, or signal a usage error."
   (declare (indent 3))
