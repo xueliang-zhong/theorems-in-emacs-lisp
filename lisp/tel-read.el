@@ -1027,29 +1027,46 @@ Anything not known here counts as 0."
               (t (setq i (1+ i)) 1)))))
       (condition-case nil (alts) (error 0)))))
 
-(defun tel--regexp-facts (program)
-  "Return Lean text that tells grind that a search with a regexp of
-PROGRAM, which matches at least one character, ends after its start."
-  (let ((seen nil) (out nil) (n 0))
-    (dolist (item (tel-program-items program))
-      (when (eq (tel-item-kind item) 'declare)
-        (let ((text (tel-item-head item)) (start 0))
-          (while (string-match "Tel\\.Match\\.data \\(\"\\(?:\\\\.\\|[^\"\\\\]\\)*\"\\) \\(true\\|false\\)"
-                               text start)
-            (let ((lit (match-string 1 text)) (fold (match-string 2 text)))
-              (setq start (match-end 0))
-              (unless (member (cons lit fold) seen)
-                (push (cons lit fold) seen)
-                (when (> (tel--regexp-min-length (car (read-from-string lit))) 0)
-                  (setq n (1+ n))
-                  (push (format "theorem «tel:regexp:%d» (s : String) (start : Nat) :
+(defun tel--regexp-matches-1 (text out start fuel)
+  "Scan TEXT for Tel.Match.data calls, extending OUT from START.
+Try at most FUEL matches."
+  (if (= fuel 0)
+      out
+    (if (string-match "Tel\\.Match\\.data \\(\"\\(?:\\\\.\\|[^\"\\\\]\\)*\"\\) \\(true\\|false\\)"
+                      text start)
+        (let ((lit (or (match-string 1 text) ""))
+              (fold (or (match-string 2 text) "")))
+          (tel--regexp-matches-1
+           text (cons (cons lit fold) out)
+           (or (match-end 0) start) (1- fuel)))
+      out)))
+(tel-declare tel--regexp-matches-1
+  ((text string) (out (list (cons (or null string) (or null string))))
+   (start nat) (fuel nat))
+  (list (cons (or null string) (or null string)))
+  :requires (<= start (length text))
+  :termination-by fuel)
+
+(defun tel--regexp-matches (text)
+  "Return (LITERAL . FOLD) pairs of Tel.Match.data calls in TEXT."
+  (reverse (tel--regexp-matches-1 text nil 0 (1+ (length text)))))
+(tel-declare tel--regexp-matches ((text string))
+  (list (cons (or null string) (or null string))))
+
+(tel-theorem regexp-matches-empty ()
+  :prop (null (tel--regexp-matches ""))
+  :by (decide))
+
+(defun tel--regexp-fact-text (n lit fold)
+  "Return the Lean regexp progress fact numbered N for LIT and FOLD."
+  (format "theorem «tel:regexp:%d» (s : String) (start : Nat) :
     Tel.Match.start (Tel.Match.data %s %s s start) ≠ none →
       start < (Tel.Match.bound (Tel.Match.data %s %s s start) 0 true).getD 0 :=
   Tel.Match.progress (by decide) s start
 grind_pattern «tel:regexp:%d» => Tel.Match.data %s %s s start
-" n lit fold lit fold n lit fold)
-                        out))))))))
-    (string-join (nreverse out) "\n")))
+" n lit fold lit fold n lit fold))
+(tel-declare tel--regexp-fact-text
+  ((n nat) (lit string) (fold string)) string)
 
 (defun tel--texts-match-p (texts head-tail)
   "Return non-nil if one of TEXTS matches the selected literal pattern.
@@ -1123,8 +1140,20 @@ of items; their proofs, side conditions included, are replaced by sorry."
                                                         (tel-item-sides item)))
                                           "\n")))))
         (unless (string-empty-p affixes) (out affixes nil)))
-      (let ((regexps (tel--regexp-facts program)))
-        (unless (string-empty-p regexps) (out regexps nil)))
+      (let ((seen nil) (out nil) (n 0))
+        (dolist (match
+                 (cl-loop for item in (tel-program-items program)
+                          when (eq (tel-item-kind item) 'declare)
+                          append (tel--regexp-matches (tel-item-head item))))
+          (unless (member match seen)
+            (push match seen)
+            (when (> (tel--regexp-min-length
+                      (car (read-from-string (or (car match) "")))) 0)
+              (setq n (1+ n))
+              (push (tel--regexp-fact-text n (or (car match) "") (or (cdr match) ""))
+                    out))))
+        (let ((regexps (string-join (nreverse out) "\n")))
+          (unless (string-empty-p regexps) (out regexps nil))))
       (with-current-buffer (tel-program-buffer program)
         (dolist (item (tel-program-items program))
           (let ((origin (list item (tel-item-pos item) nil nil)))
