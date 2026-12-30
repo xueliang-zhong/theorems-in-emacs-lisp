@@ -65,6 +65,11 @@
   (declare (ftype (function ((or null natnum)) (or null natnum))))
   x)
 (tel-declare f ((x (or null nat))) (or null nat))"
+         "(tel-type panel-role (or eshell :other))
+(defun f (role)
+  (declare (ftype (function (symbol) symbol)))
+  role)
+(tel-declare f ((role panel-role)) panel-role)"
          "(defun ap (f x)
   (declare (ftype (function ((function (natnum) natnum) natnum) natnum)))
   (funcall f x))
@@ -90,6 +95,12 @@
          ("(defun f (x) (declare (ftype (function (natnum) boolean))) x)
 (tel-declare f ((x nat)) nat)"
           "disagree on the return type of f: ftype says boolean, tel-declare says nat")
+         ("(tel-type panel-role (or eshell :other))
+(defun f (role)
+  (declare (ftype (function (list) boolean)))
+  t)
+(tel-declare f ((role panel-role)) bool)"
+          "disagree on argument 1 of f: ftype says list, tel-declare says panel-role")
          ("(defun ap (f x)
   (declare (ftype (function ((function (string) natnum) natnum) natnum)))
   (funcall f x))

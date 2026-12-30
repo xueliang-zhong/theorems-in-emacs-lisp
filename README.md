@@ -70,7 +70,8 @@ sets such as `(member -1 1)`, and non-zero arguments such as
 same function and reports an error if their argument or return types
 disagree.  Compatible refinements are allowed: a narrower input range
 such as `(integer 1 *)` for `nat`, a stronger return type such as
-`(member -1 1)` for `int`, or Emacs's coarse `list` for `(list nat)`.
+`(member -1 1)` for `int`, Emacs's coarse `list` for `(list nat)`, or
+`symbol` for a variant whose cases are symbols and `:other`.
 The `ftype` checks the interface; proofs and mutation testing still use
 `tel-declare` and `tel-theorem`.  Every function with a `tel-declare` in
 `lisp/` also carries a matching `ftype`; `ftype` remains optional for
