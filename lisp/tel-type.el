@@ -207,17 +207,17 @@ That is so for a type with lists of itself, and for functions."
 
 (tel-theorem list-type ((type (or null tel-ty)))
   :prop (iff (tel--list-type-p type)
-             (exists ((e (or null tel-ty))) (equal type (list 'list e))))
+             (∃ ((e (or null tel-ty))) (equal type (list 'list e))))
   :by ((unfold tel--list-type-p) (split) (all-goals (simp-all))))
 
 (tel-theorem option-type ((type (or null tel-ty)))
   :prop (iff (tel--option-type-p type)
-             (exists ((e (or null tel-ty))) (equal type (list 'or 'null e))))
+             (∃ ((e (or null tel-ty))) (equal type (list 'or 'null e))))
   :by ((unfold tel--option-type-p) (split) (all-goals (simp-all))))
 
 (tel-theorem strip-option ((type (or null tel-ty)) (e (or null tel-ty)))
   :prop (and (equal (tel--strip (list 'or 'null e)) e)
-             (implies (not (tel--option-type-p type)) (equal (tel--strip type) type)))
+             (implies (not (tel--option-type-p type)) :then (equal (tel--strip type) type)))
   :by ((constructor) (simp tel--strip) (intro h) (unfold tel--strip) (split) (all-goals (simp-all tel--option-type-p))))
 
 (tel-theorem nil-in-types ((a (or null tel-ty)) (b (or null tel-ty)))
@@ -334,12 +334,12 @@ The type `null' is that of nil itself, which fits several types."
   :by ((simp tel--join tel--join-null tel--without-nil-p)))
 
 (tel-theorem join-null-either-side ((a (or null tel-ty)))
-  :prop (implies a (equal (tel--join a 'null) (tel--join 'null a)))
+  :prop (implies a :then (equal (tel--join a 'null) (tel--join 'null a)))
   :by ((cases a (nil (simp)) ((some type) (unfold tel--join) (split) (all-goals (grind tel--join-null tel--without-nil-p))))))
 
 (tel-theorem join-option ((a (or null tel-ty)) (b (or null tel-ty)))
   :prop (implies (or (tel--option-type-p a) (tel--option-type-p b))
-                 (tel--option-type-p (tel--join a b)))
+                 :then (tel--option-type-p (tel--join a b)))
   :by ((fun-induction (tel--join a b)) (all-goals (grind option-type tel--option-type-p tel--join-null tel--without-nil-p))))
 
 (tel-theorem join-null-has-nil ((type tel-ty))
@@ -347,15 +347,15 @@ The type `null' is that of nil itself, which fits several types."
   :by ((unfold tel--join-null) (split) (all-goals (simp-all tel--without-nil-p))))
 
 (tel-theorem join-null-keeps ((type tel-ty))
-  :prop (implies (not (tel--without-nil-p type)) (equal (tel--join-null type) type))
+  :prop (implies (not (tel--without-nil-p type)) :then (equal (tel--join-null type) type))
   :by ((grind tel--join-null)))
 
 (tel-theorem strip-join-null ((type tel-ty))
-  :prop (implies (tel--without-nil-p type) (equal (tel--strip (tel--join-null type)) type))
+  :prop (implies (tel--without-nil-p type) :then (equal (tel--strip (tel--join-null type)) type))
   :by ((grind tel--join-null tel--strip)))
 
 (tel-theorem join-null-type ((b (or null tel-ty)))
-  :prop (implies b (not (tel--without-nil-p (tel--join 'null b))))
+  :prop (implies b :then (not (tel--without-nil-p (tel--join 'null b))))
   :by ((cases b (nil (simp)) ((some type) (simp tel--join join-null-has-nil)))))
 
 (tel-theorem join-unknown ((a (or null tel-ty)) (b (or null tel-ty)))
@@ -363,7 +363,7 @@ The type `null' is that of nil itself, which fits several types."
   :by ((constructor) (simp tel--join) (unfold tel--join) (split) (all-goals (simp))))
 
 (tel-theorem join-itself ((a (or null tel-ty)) (b (or null tel-ty)))
-  :prop (implies (equal a b) (equal (tel--join a b) a))
+  :prop (implies (equal a b) :then (equal (tel--join a b) a))
   :by ((fun-induction (tel--join a b)) (all-goals (grind tel--join-null tel--without-nil-p))))
 
 (defun tel--data-type (x)
@@ -417,7 +417,7 @@ The type `null' is that of nil itself, which fits several types."
 
 (tel-theorem join-known ((a (or null tel-ty)) (b (or null tel-ty)))
   :prop (implies (and (tel--known-type a) (tel--known-type b))
-                 (tel--known-type (tel--join a b)))
+                 :then (tel--known-type (tel--join a b)))
   :by ((fun-induction (tel--join a b))
        (all-goals (grind tel--known-type tel--join-null tel--without-nil-p))))
 
@@ -473,7 +473,7 @@ Mismatches are left to the type check."
 
 (tel-theorem elem-nonlist ((type (or null tel-ty)))
   :prop (implies (not (tel--list-type-p type))
-                 (equal (tel--elem type) nil))
+                 :then (equal (tel--elem type) nil))
   :by ((intro h) (unfold tel--elem)
        (split) (all-goals (simp-all tel--list-type-p h))))
 

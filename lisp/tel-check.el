@@ -146,7 +146,7 @@ POS is a buffer position or (LINE . COLUMN)."
 
 (tel-theorem grind-hint-nonmatching ((text string))
   :prop (implies (not (string-match-p "grind.*failed" text))
-                 (null (tel--grind-hint text)))
+                 :then (null (tel--grind-hint text)))
   :by ((intro h) (unfold tel--grind-hint) (simp h)))
 
 (defun tel--lean-diagnostic (program origins message)
@@ -243,12 +243,12 @@ and the AXIOMS that the theorem uses.  Return nil if nothing is."
 ;; uses is one of Lean's standard three.
 (tel-theorem accepted-means-allowed ((axioms (list string)))
   :prop (implies (null (tel--axiom-problem nil axioms))
-                 (forall ((a string)) (implies (member a axioms) (member a tel-allowed-axioms))))
+                 :then (∀ ((a string)) (implies (member a axioms) :then (member a tel-allowed-axioms))))
   :by ((intro h a m) (unfold tel--axiom-problem tel--disallowed :at h) (grind)))
 
 ;; In particular a proof with sorry is never accepted.
 (tel-theorem sorry-is-refused ((problem (or null string)) (axioms (list string)))
-  :prop (implies (member "sorryAx" axioms) (tel--axiom-problem problem axioms))
+  :prop (implies (member "sorryAx" axioms) :then (tel--axiom-problem problem axioms))
   :by ((intro m) (unfold tel--axiom-problem) (grind)))
 
 ;; And the verifier's own word is never overruled.
@@ -257,13 +257,13 @@ and the AXIOMS that the theorem uses.  Return nil if nothing is."
   :by (simp tel--axiom-problem))
 
 (tel-theorem problem-returned ((problem (or null string)) (axioms (list string)))
-  :prop (implies problem (equal (tel--axiom-problem problem axioms) problem))
+  :prop (implies problem :then (equal (tel--axiom-problem problem axioms) problem))
   :by ((intro h) (unfold tel--axiom-problem) (simp h)))
 
 ;; The other way: a theorem on the standard axioms is accepted.
 (tel-theorem allowed-is-accepted ((axioms (list string)))
-  :prop (implies (forall ((a string)) (implies (member a axioms) (member a tel-allowed-axioms)))
-                 (null (tel--axiom-problem nil axioms)))
+  :prop (implies (∀ ((a string)) (implies (member a axioms) :then (member a tel-allowed-axioms)))
+                 :then (null (tel--axiom-problem nil axioms)))
   :by ((intro h) (unfold tel--axiom-problem tel--disallowed)
        (have no-sorry (not (member "sorryAx" axioms)) :by ((intro m) (have k :from (h "sorryAx" m)) (simp :at k)))
        (simp no-sorry) (grind seq-remove)))

@@ -187,7 +187,7 @@ Return (ENV . BINDERS), where BINDERS is a list of Lean binders."
   :by ((unfold tel--binder-context) (simp)))
 
 (tel-theorem binder-context-prefix ((binders (list string)))
-  :prop (implies binders (string-prefix-p "∀ " (tel--binder-context binders)))
+  :prop (implies binders :then (string-prefix-p "∀ " (tel--binder-context binders)))
   :by ((intro h) (unfold tel--binder-context) (simp h)))
 
 ;;;; Type inference

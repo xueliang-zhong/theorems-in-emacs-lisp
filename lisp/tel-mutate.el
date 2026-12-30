@@ -199,14 +199,14 @@ With ONLY, a symbol, those of that function alone."
 ;; What --max promises.
 (tel-theorem spread-at-most ((items (list a)) (n (or null nat)))
   :types (a)
-  :prop (implies n (<= (length (tel--spread items n)) n))
+  :prop (implies n :then (<= (length (tel--spread items n)) n))
   :by ((intro h) (unfold tel--spread)
        (split (whole (grind))
               (part (have l :from (spread-next-length items n 0)) (grind)))))
 
 (tel-theorem spread-whole ((items (list a)) (n (or null nat)))
   :types (a)
-  :prop (implies (or (null n) (<= (length items) n)) (equal (tel--spread items n) items))
+  :prop (implies (or (null n) (<= (length items) n)) :then (equal (tel--spread items n) items))
   :by ((intro h) (unfold tel--spread) (simp h)))
 
 (tel-theorem spread-next-members ((items (list a)) (n (or null nat)) (i nat) (x a))
@@ -221,7 +221,7 @@ With ONLY, a symbol, those of that function alone."
 
 (tel-theorem spread-members ((items (list a)) (n (or null nat)) (x a))
   :types (a)
-  :prop (implies (member x (tel--spread items n)) (member x items))
+  :prop (implies (member x (tel--spread items n)) :then (member x items))
   :by ((intro m) (unfold tel--spread :at m)
        (by-cases whole (or (null n) (<= (length items) n))
          (t (simp whole :at m) (exact m))
@@ -322,7 +322,7 @@ ONLY, of that function alone.  Return 0 if no mutant survived, else 1."
 
 (tel-theorem spread-zero ((items (list a)) (n (or null nat)))
   :types (a)
-  :prop (implies (equal n 0) (equal (tel--spread items n) nil))
+  :prop (implies (equal n 0) :then (equal (tel--spread items n) nil))
   :by ((intro h) (subst h) (unfold tel--spread)
        (split (whole (grind (apply-fact List.length_eq_zero_iff)))
               (part (rw (tel--spread/next items (the (or null nat) 0) 0)) (simp)))))

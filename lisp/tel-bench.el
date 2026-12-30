@@ -91,7 +91,7 @@ SAMPLE greater than 1, only every SAMPLE-th theorem is checked."
 (tel-theorem selection-label-examples ((sample nat))
   :prop (and (equal (tel-bench--selection-label 1) "every theorem")
              (implies (> sample 1)
-                      (string-prefix-p "a sample" (tel-bench--selection-label sample))))
+                      :then (string-prefix-p "a sample" (tel-bench--selection-label sample))))
   :by ((constructor)
        (unfold tel-bench--selection-label) (simp)
        (intro h) (unfold tel-bench--selection-label) (split)

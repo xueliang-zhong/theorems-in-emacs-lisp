@@ -215,7 +215,7 @@ The functions see each other but do not replace anything in Emacs."
   :requires (> count 0))
 
 (tel-theorem diff-input-size-bounds ((try nat) (n nat) (count nat))
-  :prop (implies (> count 0) (<= (tel--diff-input-size try n count) 12))
+  :prop (implies (> count 0) :then (<= (tel--diff-input-size try n count) 12))
   :by ((intro h) (unfold tel--diff-input-size) (omega)))
 
 (defun tel--generate-inputs (item requires count big)

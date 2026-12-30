@@ -773,7 +773,7 @@ The facts of :using are about the arguments, so these are named first."
      (mark string) (text string))
   :prop (implies (and (member mark marks) (member text texts)
                       (string-search mark text))
-                 (tel--text-mentions-p marks texts))
+                 :then (tel--text-mentions-p marks texts))
   :by ((intro h) (obtain (hm ht hs) h) (unfold tel--text-mentions-p)
        (grind)))
 
