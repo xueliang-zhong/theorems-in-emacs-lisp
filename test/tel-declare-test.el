@@ -61,6 +61,10 @@
 (tel-declare f ((x nat)) int)"
          "(defun f (xs) (declare (ftype (function (list) natnum))) (length xs))
 (tel-declare f ((xs (list nat))) nat)"
+         "(defun f (x)
+  (declare (ftype (function ((or null natnum)) (or null natnum))))
+  x)
+(tel-declare f ((x (or null nat))) (or null nat))"
          "(defun ap (f x)
   (declare (ftype (function ((function (natnum) natnum) natnum) natnum)))
   (funcall f x))
