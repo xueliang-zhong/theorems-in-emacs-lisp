@@ -52,7 +52,10 @@ Exit codes: 0 every theorem is proved, 1 a theorem failed or is incomplete,
              (not (tel-cli--positive-number-p "0"))
              (not (tel-cli--positive-number-p ""))
              (not (tel-cli--positive-number-p "-1"))
-             (not (tel-cli--positive-number-p "1a")))
+             (not (tel-cli--positive-number-p "1a"))
+             (tel-cli--positive-number-p "01")
+             (not (tel-cli--positive-number-p " 1"))
+             (not (tel-cli--positive-number-p "1 ")))
   :by (decide))
 
 (defun tel-cli--parse (args flags)

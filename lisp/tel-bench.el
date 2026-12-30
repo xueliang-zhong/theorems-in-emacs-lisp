@@ -82,6 +82,10 @@ SAMPLE greater than 1, only every SAMPLE-th theorem is checked."
              (equal mode "A"))
   :by ((unfold tel-bench--mode-label) (split) (all-goals (simp-all))))
 
+(tel-theorem mode-label-b ()
+  :prop (equal (tel-bench--mode-label "B") "B, full rebuild")
+  :by ((unfold tel-bench--mode-label) (simp)))
+
 (defun tel-bench--selection-label (sample)
   "Return the selection description for SAMPLE."
   (if (= 1 sample) "every theorem"

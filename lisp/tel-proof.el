@@ -60,6 +60,13 @@ character of TEXT, or nil if escapes make it unclear."
   :prop (equal (tel--dedent-width "") 0)
   :by ((unfold tel--dedent-width) (simp)))
 
+(tel-theorem dedent-width-examples ()
+  :prop (and (equal (tel--dedent-width "abc") 0)
+             (equal (tel--dedent-width "  abc") 2)
+             (equal (tel--dedent-width " \tabc") 2)
+             (equal (tel--dedent-width "   ") 3))
+  :by (decide))
+
 (defun tel--dedent (lines)
   "Remove the indentation that LINES share, not counting the first line."
   (let* ((width (lambda (l) (tel--dedent-width l)))
