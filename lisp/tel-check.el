@@ -142,6 +142,12 @@ POS is a buffer position or (LINE . COLUMN)."
       (when (>= cases 4)
         (format "grind explored %d cases; split with (cases ...) or (by-cases ...) first"
                 cases)))))
+(tel-declare tel--grind-hint ((text string)) (or null string))
+
+(tel-theorem grind-hint-nonmatching ((text string))
+  :prop (implies (not (string-match-p "grind.*failed" text))
+                 (null (tel--grind-hint text)))
+  :by ((intro h) (unfold tel--grind-hint) (simp h)))
 
 (defun tel--lean-diagnostic (program origins message)
   "Return (ITEM . DIAGNOSTIC) for the Lean MESSAGE, located by ORIGINS."
@@ -214,6 +220,12 @@ Return an alist of (NAME PROBLEM AXIOMS)."
   (seq-remove (lambda (a) (member a tel-allowed-axioms)) axioms))
 
 (tel-declare tel--disallowed ((axioms (list string))) (list string))
+
+(tel-theorem disallowed-members ((a string) (axioms (list string)))
+  :prop (iff (member a (tel--disallowed axioms))
+             (and (member a axioms)
+                  (not (member a tel-allowed-axioms))))
+  :by ((unfold tel--disallowed) (grind seq-remove)))
 
 (defun tel--axiom-problem (problem axioms)
   "Return what is wrong with a theorem, given the verifier's PROBLEM, if any,

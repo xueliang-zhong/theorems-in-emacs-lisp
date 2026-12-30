@@ -41,6 +41,20 @@ Exit codes: 0 every theorem is proved, 1 a theorem failed or is incomplete,
 
 (define-error 'tel-usage "Usage error")
 
+(defun tel-cli--positive-number-p (value)
+  "Return non-nil when VALUE is a decimal string for a positive number."
+  (and (string-match-p "\\`[0-9]*[1-9][0-9]*\\'" value) t))
+(tel-declare tel-cli--positive-number-p ((value string)) bool)
+
+(tel-theorem positive-number-examples ()
+  :prop (and (tel-cli--positive-number-p "1")
+             (tel-cli--positive-number-p "123")
+             (not (tel-cli--positive-number-p "0"))
+             (not (tel-cli--positive-number-p ""))
+             (not (tel-cli--positive-number-p "-1"))
+             (not (tel-cli--positive-number-p "1a")))
+  :by (decide))
+
 (defun tel-cli--parse (args flags)
   "Split ARGS into (OPTIONS . FILES).
 FLAGS is an alist of (FLAG . TAKES-VALUE)."
@@ -108,7 +122,7 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
   "Return the number given for FLAG in OPTIONS, or DEFAULT."
   (let ((value (cdr (assoc flag options))))
     (cond ((null value) default)
-          ((string-match-p "\\`[0-9]*[1-9][0-9]*\\'" value) (string-to-number value))
+          ((tel-cli--positive-number-p value) (string-to-number value))
           (t (signal 'tel-usage (list (format "%s needs a positive number" flag)))))))
 
 (defun tel-cli--diff-test (args)
