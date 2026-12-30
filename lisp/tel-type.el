@@ -441,6 +441,12 @@ The type `null' is that of nil itself, which fits several types."
   :by ((intro h) (unfold tel--join-null) (split)
        (all-goals (simp-all tel--without-nil-p tel--known-type h))))
 
+(tel-theorem join-null-option ((type tel-ty))
+  :prop (implies (tel--without-nil-p type)
+                 :then (tel--option-type-p (tel--join-null type)))
+  :by ((intro h) (unfold tel--join-null) (split)
+       (all-goals (simp-all tel--without-nil-p tel--option-type-p h))))
+
 (defun tel--declare-params (form)
   "Declare the type parameters in FORM, the value of :types.
 Return their names.  They last as long as the binding of
