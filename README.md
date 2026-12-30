@@ -354,7 +354,8 @@ tel's own code holds theorems about itself, checked by tel as part of
 | [lisp/tel-type.el](lisp/tel-type.el) | Types are values of the type `tel-ty`. Joining two types has an unknown type as its unit, gives a type back when joined with itself, keeps types known, and a join with an option type is one; `tel--known-types` is `cl-every` of `tel--known-type` |
 
 `make self` checks them alone, and `bin/tel mutate lisp/tel-check.el` shows
-that a change to the code is caught.
+that a change to the code is caught.  Every module of `lisp/` except the form
+macros in `tel.el` carries `tel-theorem`s; `test/tel-self-test.el` keeps it so.
 
 ## Are the theorems strong enough?
 
