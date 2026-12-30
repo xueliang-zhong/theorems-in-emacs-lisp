@@ -635,28 +635,34 @@ and :other-facts for :using facts that are not theorems."
   (dolist (line (split-string text "\n"))
     (princ (format "  %s\n" line))))
 
-(defun tel--obligation-support-text (o)
-  "Return how obligation O is supported."
-  (pcase (plist-get o :support)
-    ("using"
-     (let ((theorems (append (plist-get o :theorems) nil))
-           (others (append (plist-get o :other-facts) nil))
-           (parts nil))
-       (when theorems
-         (push (format "theorem%s %s"
-                       (if (= (length theorems) 1) "" "s")
-                       (string-join theorems ", "))
-               parts))
-       (when others
-         (push (format "%sfact%s %s"
-                       (if theorems "other " "")
-                       (if (= (length others) 1) "" "s")
-                       (string-join others ", "))
-               parts))
-       (if parts
-           (concat "supported by :using " (string-join (nreverse parts) " and "))
-         "via :using")))
-    (_ "handled by automatic tactic")))
+(defun tel--obligation-support-text (support theorems others)
+  "Return how SUPPORT, THEOREMS and OTHERS describe an obligation."
+  (if (not (equal support "using"))
+      "handled by automatic tactic"
+    (cond
+     ((and (consp theorems) (consp others))
+      (format "supported by :using theorem%s %s and other fact%s %s"
+              (if (= (length theorems) 1) "" "s") (string-join theorems ", ")
+              (if (= (length others) 1) "" "s") (string-join others ", ")))
+     ((consp theorems)
+      (format "supported by :using theorem%s %s"
+              (if (= (length theorems) 1) "" "s") (string-join theorems ", ")))
+     ((consp others)
+      (format "supported by :using fact%s %s"
+              (if (= (length others) 1) "" "s") (string-join others ", ")))
+     (t "via :using"))))
+(tel-declare tel--obligation-support-text
+  ((support string) (theorems (list string)) (others (list string))) string)
+
+(tel-theorem obligation-support-auto ((theorems (list string)) (others (list string)))
+  :prop (equal (tel--obligation-support-text "auto" theorems others)
+               "handled by automatic tactic")
+  :by (simp tel--obligation-support-text))
+
+(tel-theorem obligation-support-one-theorem ((name string))
+  :prop (equal (tel--obligation-support-text "using" (list name) nil)
+               (concat "supported by :using theorem " name))
+  :by (simp tel--obligation-support-text))
 
 (defun tel-print-obligations (result)
   "Print the proof obligations of the file in RESULT."
@@ -672,7 +678,10 @@ and :other-facts for :using facts that are not theorems."
                         (plist-get result :file)
                         (plist-get o :line) (plist-get o :column)
                         (plist-get o :name)))
-            (support (tel--obligation-support-text o)))
+            (support (tel--obligation-support-text
+                      (plist-get o :support)
+                      (append (plist-get o :theorems) nil)
+                      (append (plist-get o :other-facts) nil))))
         (pcase (plist-get o :origin)
           ("implicit-declaration"
            (pcase (plist-get o :kind)
