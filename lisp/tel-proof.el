@@ -131,7 +131,7 @@ Lean.  If NESTED, the text can be used as an argument."
           (tel--fail form "%s is a variable, not a fact" (tel--show form)))
          (`(,_ ,name . ,_) name)))
       (`(lean ,(and (pred stringp) text)) (wrap text))
-      (`(,(and op (or 'apply-fact 'use-lean))
+      (`(,(or 'apply-fact 'use-lean)
         ,(and (or (pred symbolp) (pred stringp)) name) . ,args)
        (let ((text (if (stringp name) name (symbol-name (bare-symbol name)))))
          (unless (string-match-p "\\`[^ \t\n()]+\\'" text)
@@ -170,11 +170,21 @@ Lean.  If NESTED, the text can be used as an argument."
 
 (defconst tel--fact-bundles
   '((mod (Tel.Arith.emod_bounds Tel.Arith.fmod_emod) (Tel.Arith.fmod_emod))
-    (* (Tel.Arith.mul_le_mul_of_le_left Tel.Arith.mul_le_mul_of_le_right Tel.Arith.mul_pos)
+    (* (Tel.Arith.mul_le_mul_of_le_left Tel.Arith.mul_le_mul_of_le_right Tel.Arith.mul_pos
+        Tel.Arith.mul_add Tel.Arith.add_mul Tel.Arith.mul_sub_left_distrib)
        nil)
     (/ (Tel.Arith.mul_div_left Tel.Arith.mul_div_right Tel.Arith.div_lt Tel.Arith.div_le
-        Tel.Arith.div_mul_le Tel.Arith.div_lt_of_lt_mul)
+        Tel.Arith.div_mul_le Tel.Arith.div_lt_of_lt_mul Tel.Arith.le_div_iff_mul_le
+        Tel.Arith.div_le_of_le_mul Tel.Arith.div_le_of_le_mul_comm)
        (Tel.Arith.mul_div_left Tel.Arith.mul_div_right))
+    (min (Tel.Arith.min_le_left Tel.Arith.min_le_right Tel.Arith.le_min
+          Tel.Arith.min_eq_left Tel.Arith.min_eq_right)
+         (Tel.Arith.min_eq_left Tel.Arith.min_eq_right))
+    (max (Tel.Arith.le_max_left Tel.Arith.le_max_right Tel.Arith.max_le)
+         nil)
+    (- (Tel.Arith.sub_le Tel.Arith.sub_add_cancel Tel.Arith.le_sub_iff_add_le
+        Tel.Arith.sub_eq_zero_of_le)
+       (Tel.Arith.sub_le Tel.Arith.sub_add_cancel Tel.Arith.sub_eq_zero_of_le))
     (% (Tel.Arith.dvd_iff_mod Nat.mod_lt)
        (Nat.mod_self Nat.zero_mod Nat.mod_one))
     (divides (Tel.Arith.dvd_trans Tel.Arith.dvd_mul_left Tel.Arith.dvd_mul_right
@@ -214,6 +224,18 @@ Return nil if FACT is not a property.  OP is the tactic that uses it;
                    (_ (nth 5 property)))
                  (tel--fail fact "simp cannot use %s; try grind" (tel--show fact))))
      ", "))))
+
+(defconst tel--omega-bundles '(* / min max -)
+  "Arithmetic facts that `omega` falls back to `grind` with.")
+
+(defun tel--default-grind-facts ()
+  "Return the Lean fact names that `omega` gives its `grind` fallback."
+  (string-join
+   (delete-dups
+    (cl-loop for key in tel--omega-bundles
+             for bundle = (assq key tel--fact-bundles)
+             append (mapcar #'symbol-name (nth 1 bundle))))
+   ", "))
 
 (defun tel--fact-list (facts env &optional rewrite op)
   "Return the Lean text for the list FACTS in ENV; it is empty for none.
@@ -642,7 +664,7 @@ are not generalized away."
        ;; Bind fresh variables for all arguments, so `fun_induction` never
        ;; generalizes a literal or an expression that occurs in the goal.
        (let (inner names binders)
-         (cl-loop for p in params for (arg . type) in (tel-function-args fn)
+         (cl-loop for p in params for (_ . type) in (tel-function-args fn)
                   do (let* ((symbol (tel--check-local p))
                             (lean (tel--fresh symbol inner)))
                        (push (cons symbol (cons type lean)) inner)
@@ -714,9 +736,11 @@ Return (LINES . ENV), with ENV as it is for the next tactic."
       (`(,(and op (guard (assq op tel--plain-tactics))))
        (one (cdr (assq op tel--plain-tactics))))
       ('(omega)
-       ;; Lisp division on int is not what omega understands by division,
-       ;; but grind knows it.  The last alternative gives the error message.
-       (one (if tel--uses-division "first | omega | grind | omega" "omega")))
+       ;; Lisp division and nonlinear products on Nat are not what omega
+       ;; always understands, but grind with the arithmetic facts does.
+       ;; The last alternative gives omega's error message.
+       (one (format "first | omega | grind [%s] | omega"
+                    (tel--default-grind-facts))))
       (`(intro . ,(and names (pred identity)))
        (pcase-let ((`(,inner . ,lean-names) (tel--introduce-all names env)))
          (setq env inner)
@@ -836,7 +860,7 @@ Return (LINES . ENV), with ENV as it is for the next tactic."
                                         (concat "rw" (tel--fact-list facts env t)
                                                 (tel--location options env)))))
                env)))
-      (`(,(and op (or 'norm 'simp-only-raw)) . ,args)
+      (`(norm . ,args)
        (pcase-let* ((`(,facts . ,options) (tel--split-options args '(:at))))
          (one (concat "simp only" (tel--fact-list facts env t)
                       (tel--location options env))

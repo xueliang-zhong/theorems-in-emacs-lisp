@@ -90,4 +90,55 @@ grind_pattern emod_bounds => a % b
 
 theorem fmod_emod (a : Int) {b : Int} (h : 0 ≤ b) : a.fmod b = a % b := Int.fmod_eq_emod_of_nonneg a h
 
+theorem min_le_left (a b : Nat) : Nat.min a b ≤ a := Nat.min_le_left a b
+grind_pattern min_le_left => Nat.min a b
+
+theorem min_le_right (a b : Nat) : Nat.min a b ≤ b := Nat.min_le_right a b
+grind_pattern min_le_right => Nat.min a b
+
+theorem le_min {a b c : Nat} : a ≤ Nat.min b c ↔ a ≤ b ∧ a ≤ c := Nat.le_min
+grind_pattern le_min => a ≤ Nat.min b c
+
+theorem min_eq_left {a b : Nat} (h : a ≤ b) : Nat.min a b = a := Nat.min_eq_left h
+theorem min_eq_right {a b : Nat} (h : b ≤ a) : Nat.min a b = b := Nat.min_eq_right h
+
+theorem le_max_left (a b : Nat) : a ≤ Nat.max a b := Nat.le_max_left a b
+grind_pattern le_max_left => Nat.max a b
+
+theorem le_max_right (a b : Nat) : b ≤ Nat.max a b := Nat.le_max_right a b
+grind_pattern le_max_right => Nat.max a b
+
+theorem max_le {a b c : Nat} : Nat.max a b ≤ c ↔ a ≤ c ∧ b ≤ c := Nat.max_le
+grind_pattern max_le => Nat.max a b ≤ c
+
+theorem sub_le (n m : Nat) : n - m ≤ n := Nat.sub_le n m
+grind_pattern sub_le => n - m
+
+theorem sub_add_cancel {n m : Nat} (h : m ≤ n) : n - m + m = n := Nat.sub_add_cancel h
+grind_pattern sub_add_cancel => n - m
+
+theorem le_sub_iff_add_le {k m n : Nat} (h : k ≤ m) : n ≤ m - k ↔ n + k ≤ m :=
+  Nat.le_sub_iff_add_le h
+
+theorem sub_eq_zero_of_le {n m : Nat} (h : n ≤ m) : n - m = 0 := Nat.sub_eq_zero_of_le h
+
+theorem mul_add (n m k : Nat) : n * (m + k) = n * m + n * k := Nat.mul_add n m k
+
+theorem add_mul (n m k : Nat) : (n + m) * k = n * k + m * k := Nat.add_mul n m k
+
+theorem mul_sub_left_distrib (n m k : Nat) : n * (m - k) = n * m - n * k :=
+  Nat.mul_sub_left_distrib n m k
+
+theorem le_div_iff_mul_le {k x y : Nat} (hk : 0 < k) : x ≤ y / k ↔ x * k ≤ y :=
+  Nat.le_div_iff_mul_le hk
+grind_pattern le_div_iff_mul_le => y / k, x * k
+
+theorem div_le_of_le_mul {m n k : Nat} (h : m ≤ k * n) : m / k ≤ n :=
+  Nat.div_le_of_le_mul h
+grind_pattern div_le_of_le_mul => m / k, k * n
+
+theorem div_le_of_le_mul_comm {m n k : Nat} (h : m ≤ n * k) : m / k ≤ n :=
+  Nat.div_le_of_le_mul (by simpa [Nat.mul_comm] using h)
+grind_pattern div_le_of_le_mul_comm => m / k, n * k
+
 end Tel.Arith

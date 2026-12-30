@@ -69,3 +69,11 @@ axiom bad : 1 = 2\")
     (should (equal (alist-get 'line (aref (alist-get 'diagnostics file) 0)) 1))))
 
 ;;; tel-check-test.el ends here
+
+(ert-deftest tel-check-grind-hint ()
+  "A failed grind with many cases suggests splitting the goal."
+  (let ((text (concat "`grind` failed\n"
+                      "case grind.1\ncase grind.2\ncase grind.3\ncase grind.4")))
+    (should (string-match-p "grind explored 4 cases"
+                            (tel--grind-hint text))))
+  (should-not (tel--grind-hint "`grind` failed\ncase grind.1")))

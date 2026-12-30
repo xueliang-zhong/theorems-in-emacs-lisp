@@ -70,3 +70,22 @@
     (should (equal (plist-get r :diagnostics) nil))))
 
 ;;; tel-arith-test.el ends here
+
+(ert-deftest tel-arith-min-max-sub-and-omega-fallback ()
+  "`omega` falls back to grind with min, max, subtraction and division facts."
+  (let ((r (tel-check-program (tel-test-read "
+\(defun mix (b tint p) (/ (+ (* b (- 100 p)) (* tint p)) 100))
+\(tel-declare mix ((b nat) (tint nat) (p nat)) nat :requires (<= p 100))
+\(tel-theorem mix-between ((b nat) (tint nat) (p nat))
+  :prop (implies (<= p 100)
+                 (and (<= (min b tint) (mix b tint p))
+                      (<= (mix b tint p) (max b tint))))
+  :by ((intro h) (simp mix) (omega)))
+\(tel-theorem min-bounds ((a nat) (b nat))
+  :prop (and (<= (min a b) a) (<= (min a b) b)) :by (omega))
+\(tel-theorem max-bounds ((a nat) (b nat))
+  :prop (and (<= a (max a b)) (<= b (max a b))) :by (omega))
+\(tel-theorem sub-bound ((a nat) (b nat))
+  :prop (implies (<= b a) (<= (- a b) a)) :by ((intro h) (omega)))"))))
+    (should (equal (plist-get r :diagnostics) nil))
+    (should (equal (plist-get r :exit) 0))))

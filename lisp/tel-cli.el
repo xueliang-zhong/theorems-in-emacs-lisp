@@ -83,7 +83,7 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
                (results (mapcar (lambda (result) result) entries)))
     (if (assoc "--json" options)
         (princ (concat (tel-json results) "\n"))
-      (mapcar #'tel-print-result results))
+      (mapc #'tel-print-result results))
     (when (assoc "--lean-escapes" options)
       (cl-mapc (lambda (result file)
                  (let ((program (tel-read-file file)))

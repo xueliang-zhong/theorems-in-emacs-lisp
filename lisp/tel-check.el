@@ -133,6 +133,16 @@ POS is a buffer position or (LINE . COLUMN)."
     (list :line line :column column :severity (or severity "error")
           :name (and name (symbol-name name)) :message message)))
 
+(defun tel--grind-hint (text)
+  "Return a hint when a failed grind TEXT enumerated too many cases."
+  (when (string-match-p "grind.*failed" text)
+    (let ((cases (cl-count-if
+                  (lambda (line) (string-prefix-p "case grind" (string-trim-left line)))
+                  (split-string text "\n"))))
+      (when (>= cases 4)
+        (format "grind explored %d cases; split with (cases ...) or (by-cases ...) first"
+                cases)))))
+
 (defun tel--lean-diagnostic (program origins message)
   "Return (ITEM . DIAGNOSTIC) for the Lean MESSAGE, located by ORIGINS."
   (let* ((at (plist-get message :pos))
@@ -153,11 +163,14 @@ POS is a buffer position or (LINE . COLUMN)."
                             ;; The goal says more than grind's own account.
                             (car (split-string (plist-get message :data)
                                                "^ *\\[grind\\] Goal diagnostics"))))))
-                 (if (and (stringp (nth 4 origin))
-                          (string-match-p "maximum \\(?:number of heartbeats\\|recursion depth\\)"
-                                          text))
-                     (concat (nth 4 origin) "\n" text)
-                   text)))))))
+                 (cond
+                  ((and (stringp (nth 4 origin))
+                        (string-match-p "maximum \\(?:number of heartbeats\\|recursion depth\\)"
+                                        text))
+                   (concat (nth 4 origin) "\n" text))
+                  ((tel--grind-hint text)
+                   (concat text "\n" (tel--grind-hint text)))
+                  (t text))))))))
 
 (defun tel--theorems (program)
   "Return the theorem items of PROGRAM."
