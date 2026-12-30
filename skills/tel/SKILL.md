@@ -170,8 +170,9 @@ runs.
 | `(goal T...)`, `(all-goals T...)` | One goal, or each |
 | `(hole)` | Show the goal here; the theorem stays incomplete |
 
-`(implies P... Q)` and a rule of a relation end with the conclusion. With two
-premises or more, mark it: `(implies P1 P2 :then Q)`.
+`(implies P... Q)` and `(implies P... :then Q)` are both accepted; a rule
+of a relation ends with the conclusion. With two premises or more, marking
+it with `:then` is recommended: `(implies P1 P2 :then Q)`.
 
 A fact is a theorem or hypothesis, `(my-lemma n h)`, a call `(f nil)`, which
 stands for the definition of `f` there, or one of these names:
@@ -198,7 +199,7 @@ hypotheses.
 | `simp [f, g]`, `rw [← h] at k` | `(simp f g)`, `(rw (<- h) :at k)`; no brackets |
 | `intro n h; omega` | `((intro n h) (omega))`, one tactic per list |
 | `x = y`, `x ≠ y` on lists | `(equal x y)`; `=` is for numbers |
-| `p ∧ q`, `p → q`, `∀ x, p`, `∃ x, p` | `(and p q)`, `(implies p q)`, `(forall ((x nat)) p)`, `(exists ((x nat)) p)` |
+| `p ∧ q`, `p → q`, `∀ x, p`, `∃ x, p` | `(and p q)`, `(implies p q)` or `(implies p :then q)`, `(forall ((x nat)) p)` or `(∀ ((x nat)) p)`, `(exists ((x nat)) p)` or `(∃ ((x nat)) p)` |
 | `a ∣ b`, `Nat.gcd a b` | `(divides a b)`, `(cl-gcd a b)` |
 | `my_sum.eq_def`, `my_sum` | `(my-sum x)`, `my-sum`: Lisp names |
 | `sorry` | leave out `:by`, or `(hole)` |

@@ -37,9 +37,14 @@
          ("((p prop) (q prop))" "(implies (and p q) (or q p))" "p ∧ q → q ∨ p")
          ("((p prop) (q prop))" "(implies p q :then (and p q))" "p → q → p ∧ q")
          ("((p prop) (q prop))" "(implies p :then q)" "p → q")
+         ("((p prop) (q prop))" "(implies p q)" "p → q")
          ("((p prop))" "(not (implies p nil))" "¬ (p → False)")
          ("()" "(forall ((n nat)) (exists ((m nat)) (< n m)))"
           "∀ (n : Nat), ∃ (m : Nat), n < m")
+         ("()" "(∀ ((n nat)) (∃ ((m nat)) (< n m)))"
+          "∀ (n : Nat), ∃ (m : Nat), n < m")
+         ("()" "(∃ ((n nat)) (∀ ((m nat)) (< n m)))"
+          "∃ (n : Nat), ∀ (m : Nat), n < m")
          ("((n nat))" "(let ((n (+ n 1))) (> n 0))" nil)
          ("((n nat))" "(= (let ((n (+ n 1))) n) 0)"
           "(let n_1 : Nat := n + 1; n_1) = 0")

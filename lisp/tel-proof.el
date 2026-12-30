@@ -321,7 +321,7 @@ A name bound with two different types is left out."
     (cl-labels ((walk (x)
                   (when (consp x)
                     (pcase x
-                      (`(,(or 'forall 'exists) ,(and vars (pred proper-list-p)) . ,_)
+                      (`(,(or 'forall 'exists '∀ '∃) ,(and vars (pred proper-list-p)) . ,_)
                        (dolist (v vars)
                          (when (and (eql (proper-list-p v) 2) (symbolp (car v)) (car v))
                            (let ((type (ignore-errors (tel--parse-type (cadr v) t)))
@@ -726,7 +726,7 @@ part for each function that F is mutually recursive with, itself included."
             for types = (mapcar #'cdr (tel-function-args (cdr (assq name tel--functions))))
             collect
             (pcase part
-              ((and `(forall ,args ,body)
+              ((and `(,(or 'forall '∀) ,args ,body)
                     (guard (proper-list-p args))
                     (guard (equal types (mapcar (lambda (a) (tel--parse-type (nth 1 a) t)) args))))
                (tel--at (tel--function `(lambda ,(mapcar #'car args) ,body) env types 'prop)

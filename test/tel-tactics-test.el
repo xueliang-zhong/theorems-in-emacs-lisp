@@ -35,3 +35,21 @@
     (should (equal (plist-get r :exit) 0))))
 
 ;;; tel-tactics-test.el ends here
+
+
+(ert-deftest tel-proof-either-statement-spelling ()
+  "Both `(implies p q)` and `(implies p :then q)`, and `∀`/`∃` aliases, work."
+  (let ((r (tel-check-program (tel-test-read "
+\(tel-theorem plain ((p prop) (q prop)) :prop (implies p (implies q p))
+  :by ((intro hp hq) (exact hp)))
+\(tel-theorem marked ((p prop) (q prop)) :prop (implies p :then (implies q p))
+  :by ((intro hp hq) (exact hp)))
+\(tel-theorem all-prop () :prop (∀ ((q prop)) (implies q q))
+  :by ((intro q hq) (exact hq)))
+\(tel-theorem some-nat ((n nat)) :prop (∃ ((m nat)) (< n m))
+  :by ((exists (+ n 1)) (omega)))
+\(tel-theorem mixed ((n nat))
+  :prop (∃ ((m nat)) (∀ ((k nat)) (<= k (+ k m))))
+  :by ((exists 0) (intro k) (omega)))"))))
+    (should (equal (plist-get r :diagnostics) nil))
+    (should (equal (plist-get r :exit) 0))))

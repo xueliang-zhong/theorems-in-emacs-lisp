@@ -119,9 +119,11 @@ products, `(grind /)` about quotients, `(grind %)` about remainders and
 divisor; `(omega)` knows that bound too. A function of the same name in the file
 takes precedence.
 
-In `(implies P... Q)`, and in a rule of a relation, the last form is the
-conclusion. With two premises or more, mark it, so that it can be seen:
-`(implies P1 P2 :then Q)`.
+`implies` accepts both `(implies P... Q)` and `(implies P... :then Q)`; in
+a rule of a relation, the last form is the conclusion. With two premises or
+more, marking it with `:then` is recommended, so that it can be seen:
+`(implies P1 P2 :then Q)`.  `∀` and `∃` are accepted as aliases for `forall`
+and `exists`.
 
 In statements and proofs, `(the T X)` says which type X has, and
 `(lean "List.Disjoint" xs ys)` applies something from Lean to Lisp terms.

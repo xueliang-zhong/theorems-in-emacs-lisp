@@ -1856,7 +1856,7 @@ ASSUME maps a proposition to what the later ones may take for granted."
       (tel--mk 'prop 1023 (string-join (cons (tel-relation-lean-name relation) args) " ")))))
 
 (defun tel--quantifier (form env)
-  "Translate the forall or exists FORM in ENV."
+  "Translate a forall/∀ or exists/∃ FORM in ENV."
   (tel--nargs form 2 2)
   (pcase-let* ((`(,op ,args ,body) form)
                (`(,inner . ,binders) (tel--bind-args args env t)))
@@ -1864,7 +1864,7 @@ ASSUME maps a proposition to what the later ones may take for granted."
     (let ((p (tel--with-context (tel--binder-context binders)
                (tel--prop body inner))))
       (tel--mk 'prop 0
-               (if (eq op 'forall)
+               (if (memq op '(forall ∀))
                    (format "∀ %s, %s" (string-join binders " ") (tel--at p 0))
                  (concat (mapconcat (lambda (b) (format "∃ %s, " b)) binders "")
                          (tel--at p 0)))))))
@@ -1905,7 +1905,7 @@ That is so for symbols, and for integers that are fixnums everywhere."
     (`(,(pred symbolp) . ,args)
      (tel--proper-list form)
      (tel--check-builtin form)
-     (when (and (memq (car form) '(implies iff forall exists divides same-eval))
+     (when (and (memq (car form) '(implies iff forall exists ∀ ∃ divides same-eval))
                 (not tel--in-statement))
        (tel--fail form "%s can only be used in a statement" (tel--show (car form))))
      (pcase (car form)
@@ -1930,7 +1930,7 @@ That is so for symbols, and for integers that are fixnums everywhere."
              (tel--mk 'prop 20 (format "%s ↔ %s"
                                        (tel--at (tel--prop (car args) env) 21)
                                        (tel--at (tel--prop (cadr args) env) 21))))
-       ((or 'forall 'exists) (tel--quantifier form env))
+       ((or 'forall 'exists '∀ '∃) (tel--quantifier form env))
        ('divides
         (tel--nargs form 2 2)
         (let ((type (tel--strip (tel--infer-all args env))))
