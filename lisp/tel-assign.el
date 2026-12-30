@@ -252,17 +252,15 @@ the local that holds it, STRING the variable that was searched.")
   "Fail at FORM, or at the function, with FMT and ARGS."
   (apply #'tel--fail (if (tel--find-pos form) form (tel--stmts-where tel--st)) fmt args))
 
-(defun tel--st-literal-type (init)
-  "Return the type of the starting value INIT if it tells, or nil."
-  (cond ((natnump init) 'nat) ((integerp init) 'int) ((stringp init) 'string)
-        ((eq init t) 'bool)
-        ((eq (car-safe init) 'length) 'nat)))
-
 (defun tel--st-note-local (var init)
   "Note the type of the local VAR, which starts as INIT, where it tells."
-  (let ((var (bare-symbol var)))
+  (let* ((var (bare-symbol var))
+         (init (tel--bare init))
+         (type (cond ((natnump init) 'nat) ((integerp init) 'int)
+                     ((stringp init) 'string) ((eq init t) 'bool)
+                     ((eq (car-safe init) 'length) 'nat))))
     (unless (assq var (tel--stmts-types tel--st))
-      (when-let* ((type (tel--st-literal-type (tel--bare init))))
+      (when type
         (push (cons var type) (tel--stmts-types tel--st))))))
 
 ;;;; Writing statements again
