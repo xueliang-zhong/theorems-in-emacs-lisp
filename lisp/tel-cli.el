@@ -46,6 +46,7 @@ Exit codes: 0 every theorem is proved, 1 a theorem failed or is incomplete,
 
 (defun tel-cli--positive-number-p (value)
   "Return non-nil when VALUE is a decimal string for a positive number."
+  (declare (ftype (function (string) boolean)))
   (and (string-match-p "\\`[0-9]*[1-9][0-9]*\\'" value) t))
 (tel-declare tel-cli--positive-number-p ((value string)) bool)
 
@@ -67,6 +68,7 @@ Exit codes: 0 every theorem is proved, 1 a theorem failed or is incomplete,
 
 (defun tel-cli--parse-args (rest flags options files)
   "Parse REST with FLAGS, accumulating OPTIONS and FILES."
+  (declare (ftype (function (list list list list) cons)))
   (if (null rest)
       (if (null files)
           (list 'err "no file given")
@@ -97,6 +99,7 @@ Exit codes: 0 every theorem is proved, 1 a theorem failed or is incomplete,
 (defun tel-cli--parse (args flags)
   "Parse ARGS with FLAGS into (ok OPTIONS FILES) or (err MESSAGE).
 FLAGS is an alist of (FLAG . TAKES-VALUE)."
+  (declare (ftype (function (list list) cons)))
   (tel-cli--parse-args args flags nil nil))
 (tel-declare tel-cli--parse
   ((args (list string)) (flags (list (cons string bool))))
@@ -207,6 +210,7 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
 
 (defun tel-cli--digits-value (digits)
   "Return the number whose decimal character codes are DIGITS."
+  (declare (ftype (function (list) natnum)))
   (if (null digits) 0
     (+ (* 10 (tel-cli--digits-value (cdr digits))) (max 0 (- (car digits) 48)))))
 (tel-declare tel-cli--digits-value ((digits (list nat))) nat
@@ -231,6 +235,7 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
 
 (defun tel-cli--natural-or-nil (options flag fallback)
   "Return the number given for FLAG in OPTIONS, FALLBACK if absent, or nil."
+  (declare (ftype (function (list string natnum) (or null natnum))))
   (let ((entry (assoc flag options)))
     (if entry
         (let ((value (cdr entry)))

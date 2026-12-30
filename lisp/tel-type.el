@@ -183,21 +183,25 @@ That is so for a type with lists of itself, and for functions."
 
 (defun tel--list-type-p (type)
   "Return non-nil if TYPE is a list type."
+  (declare (ftype (function (t) boolean)))
   (pcase type (`(list ,_) t) (_ nil)))
 (tel-declare tel--list-type-p ((type (or null tel-ty))) bool)
 
 (defun tel--option-type-p (type)
   "Return non-nil if TYPE is (or null T)."
+  (declare (ftype (function (t) boolean)))
   (pcase type (`(or null ,_) t) (_ nil)))
 (tel-declare tel--option-type-p ((type (or null tel-ty))) bool)
 
 (defun tel--strip (type)
   "Return T if TYPE is (or null T), and otherwise TYPE."
+  (declare (ftype (function (t) t)))
   (pcase type (`(or null ,inner) inner) (_ type)))
 (tel-declare tel--strip ((type (or null tel-ty))) (or null tel-ty))
 
 (defun tel--without-nil-p (type)
   "Return non-nil if nil is not a value of TYPE."
+  (declare (ftype (function (t) boolean)))
   (pcase type
     ((or 'nil 'bool 'prop 'expr 'null) nil)
     ((or `(list ,_) `(or ,_ ,_) `(function ,_ ,_) `(lean ,_)) nil)
@@ -270,6 +274,7 @@ IN-STATEMENT permits prop, expr and (lean TEXT), which no Elisp value has."
 
 (defun tel--default (type)
   "Return an arbitrary Lean value of TYPE, for unreachable cases."
+  (declare (ftype (function (t) string)))
   (pcase type
     ((or 'nat 'int) "0") ('bool "false") ('string "\"\"")
     (`(list ,_) "[]") (`(or ,_ ,_) "none") (_ "default")))
@@ -303,12 +308,14 @@ IN-STATEMENT permits prop, expr and (lean TEXT), which no Elisp value has."
 
 (defun tel--join-null (type)
   "Return the type of a value that is nil or of TYPE."
+  (declare (ftype (function (t) t)))
   (if (tel--without-nil-p type) (list 'or 'null type) type))
 (tel-declare tel--join-null ((type tel-ty)) tel-ty)
 
 (defun tel--join (a b)
   "Return the smallest type that covers A and B; nil means unknown.
 The type `null' is that of nil itself, which fits several types."
+  (declare (ftype (function (t t) t)))
   (pcase a
     ('nil b)
     ('null (pcase b ('nil a) (y (tel--join-null y))))
@@ -397,11 +404,13 @@ The type `null' is that of nil itself, which fits several types."
 
 (defun tel--elem (type)
   "Return the element type of the list TYPE, or nil."
+  (declare (ftype (function (t) t)))
   (pcase type (`(list ,e) e) (_ nil)))
 (tel-declare tel--elem ((type (or null tel-ty))) (or null tel-ty))
 
 (defun tel--known-type (type)
   "Return non-nil if TYPE has no unknown part."
+  (declare (ftype (function (t) boolean)))
   (pcase type
     ((or 'nil 'null) nil)
     (`(list ,e) (tel--known-type e))
@@ -413,6 +422,7 @@ The type `null' is that of nil itself, which fits several types."
 
 (defun tel--known-types (types)
   "Return non-nil if no type in TYPES has an unknown part."
+  (declare (ftype (function (list) boolean)))
   (pcase types
     ('nil t)
     (`(,type . ,rest) (and (tel--known-type type) (tel--known-types rest)))))
@@ -469,6 +479,7 @@ Return their names.  They last as long as the binding of
 
 (defun tel--param-binders (leans)
   "Return Lean binders for the type parameter names LEANS."
+  (declare (ftype (function (list) list)))
   (mapcar (lambda (lean)
             (format "{%s : Type} [DecidableEq %s] [Inhabited %s]" lean lean lean))
           leans))

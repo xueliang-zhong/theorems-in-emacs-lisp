@@ -49,6 +49,31 @@
         (should (eq (car-safe (car body)) 'declare))
         (should (eq (car-safe (nth 1 (car body))) 'ftype))))))
 
+(ert-deftest tel-declared-functions-have-emacs-function-types ()
+  "Every function with a tel-declare in lisp/ has an inline ftype."
+  (let ((files (cl-remove-if
+                (lambda (file) (string-prefix-p ".#" (file-name-nondirectory file)))
+                (directory-files (expand-file-name "lisp" tel-root)
+                                 t "\\.el\\'"))))
+    (dolist (file files)
+      (let* ((forms (tel-test-example-forms file))
+             (declared (cl-loop for form in forms
+                                when (and (eq (car-safe form) 'tel-declare)
+                                          (symbolp (nth 1 form)))
+                                collect (nth 1 form))))
+        (dolist (name declared)
+          (let ((form (cl-find-if
+                       (lambda (f)
+                         (and (memq (car-safe f) '(defun cl-defun))
+                              (eq (nth 1 f) name)))
+                       forms)))
+            (should form)
+            (let ((body (nthcdr 3 form)))
+              (when (stringp (car body)) (pop body))
+              (should (eq (car-safe (car body)) 'declare))
+              (should (cl-some (lambda (spec) (eq (car-safe spec) 'ftype))
+                               (cdr (car body)))))))))))
+
 (ert-deftest tel-examples-use-strong-emacs-function-types ()
   "The examples show ranges, return sets and non-zero arguments."
   (should (equal (tel-test-ftype

@@ -72,8 +72,9 @@ disagree.  Compatible refinements are allowed: a narrower input range
 such as `(integer 1 *)` for `nat`, a stronger return type such as
 `(member -1 1)` for `int`, or Emacs's coarse `list` for `(list nat)`.
 The `ftype` checks the interface; proofs and mutation testing still use
-`tel-declare` and `tel-theorem`.  TEL's own `lisp/tel-proof.el` also
-carries `ftype` declarations, checked against its `tel-declare`s.
+`tel-declare` and `tel-theorem`.  Every function with a `tel-declare` in
+`lisp/` also carries a matching `ftype`; `ftype` remains optional for
+other functions.
 
 ### Types
 
