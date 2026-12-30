@@ -328,8 +328,13 @@ together, when the last of them is declared; before that, return nil."
 ;; about it.
 
 (defun tel--loop-symbol (function loop)
-  "Return the symbol of the LOOP of FUNCTION."
-  (intern (format "%s/%s" function loop)))
+  "Return the name of the LOOP of FUNCTION."
+  (concat function "/" loop))
+(tel-declare tel--loop-symbol ((function string) (loop string)) string)
+
+(tel-theorem loop-symbol-example ()
+  :prop (equal (tel--loop-symbol "f" "next") "f/next")
+  :by (decide))
 
 (defun tel--find-named-let (tree name)
   "Return the named-let forms of NAME in TREE, outside quoted data."
@@ -407,7 +412,8 @@ Set `tel--loop-bodies' for the functions that use them."
               (dolist (spec specs)
                 (pcase spec
                   (`(,(and (pred symbolp) (pred identity) loop) ,vars ,type . ,loop-options)
-                   (let* ((symbol (tel--loop-symbol name (bare-symbol loop)))
+                   (let* ((symbol (intern (tel--loop-symbol (symbol-name name)
+                                                      (symbol-name (bare-symbol loop)))))
                           (sites (tel--find-named-let body (bare-symbol loop))))
                      (unless (= (length sites) 1)
                        (tel--fail spec (if sites "there are several named-let %s in %s"
