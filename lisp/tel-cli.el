@@ -121,6 +121,16 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
                (list 'err "--seed needs a value"))
   :by (decide))
 
+(tel-theorem parse-json-flag ()
+  :prop (equal (tel-cli--parse (list "--json" "a.el") '(("--json")))
+               (list 'ok (list (cons "--json" "")) (list "a.el")))
+  :by (decide))
+
+(tel-theorem parse-value-flag ()
+  :prop (equal (tel-cli--parse (list "--count" "12" "a.el") '(("--count" . t)))
+               (list 'ok (list (cons "--count" "12")) (list "a.el")))
+  :by (decide))
+
 (defmacro tel-cli--with-parsed (form options files &rest body)
   "Bind OPTIONS and FILES from FORM, or signal a usage error."
   (declare (indent 3))
