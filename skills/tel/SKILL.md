@@ -154,6 +154,8 @@ runs.
 | `(fun-induction (f x) [CASE...])` | Follow the recursion of `f`; a case names what Lean gives it, in order |
 | `(mutual-induction f)` | For functions that call each other |
 | `(by-cases h P (t T...) (nil T...))` | Whether P holds |
+| `(if-true h)`, `(if-false h)` | Rewrite an `if` with its condition or negation |
+| `(inject h [with e ...])`, `(change PROP)` | As in Lean |
 | `(have h P :by PROOF)`, `(have h :from FACT)` | An intermediate fact |
 | `(have (h (x T)...) P :by PROOF)` | A local theorem with parameters; the proof starts with `x` already in scope |
 | `(loop-induction (f a ...) :invariant (lambda (p ...) P) CASE...)` | Prove `P` by `fun-induction` and apply it at the actual arguments `a`, keeping literals like `0` and `nil` |

@@ -72,7 +72,15 @@ On failure return the error as a string."
          ("((have (add0 (m nat)) (= (+ m 0) m) :by (induction m (zero (rfl)) ((succ k ih) (simp) (rw ih)))) (exact (add0 n)))"
           "have add0 : ∀ (m : Nat), m + 0 = m := by" "  intro m"
           "  induction m with" "  | zero =>" "    rfl" "  | succ k ih =>"
-          "    simp" "    rw [ih]" "exact add0 n")))
+          "    simp" "    rw [ih]" "exact add0 n")
+         ("((intro h) (if-true h))" "intro h" "rw [if_pos h]")
+         ("((intro h) (if-false h))" "intro h" "rw [if_neg h]")
+         ("((intro h) (inject h))" "intro h" "injection h")
+         ("((intro h) (inject h with e f))" "intro h" "injection h with e f")
+         ("(change (= n n))" "change n = n")
+         ("((intro h) (rw (if-pos h)))" "intro h" "rw [(if_pos h)]")
+         ("(exact (apply-fact Nat.add_comm n n))" "exact Nat.add_comm n n")
+         ("(exact (use-lean Nat.le_refl n))" "exact Nat.le_refl n")))
     (should (equal (cons proof (tel-test-proof
                                 "((n nat) (xs (list nat)) (b bool))" proof))
                    (cons proof lines)))))
@@ -109,6 +117,7 @@ On failure return the error as a string."
          ("(loop-induction (my-len xs) :invariant (lambda (xs n) t) ((xs e) (rfl)))"
           "the invariant takes 2 parameters")
          ("(loop-induction (my-len xs))" "expected (loop-induction")
+         ("(exact (apply-fact \"bad name\" n))" "not a Lean name")
          ("(induction n (nil (rfl)))" "expected zero or succ")
          ("(induction n ((succ a b c) (rfl)))" "too many names")
          ("(cases b ((t x y) (rfl)))" "too many names")
@@ -185,5 +194,29 @@ for the proof and usable with arguments afterwards."
   :by ((have (assoc-add (m nat)) (= (+ m 1) (+ 1 m))
           :by ((induction m (zero (rfl)) ((succ k ih) (rw ih) (omega)))))
        (exact (assoc-add n))))"))))
+    (should (equal (plist-get r :diagnostics) nil))
+    (should (equal (plist-get r :exit) 0))))
+
+(ert-deftest tel-proof-branch-and-lean-fact-tactics ()
+  "Branch selectors, `change`, injection and Lean fact applications work."
+  (let ((r (tel-check-program
+            (tel-test-read "
+\(tel-theorem if-t ((n nat)) :prop (implies (> n 0) (= (if (> n 0) 1 2) 1))
+  :by ((intro h) (if-true h)))
+\(tel-theorem if-f ((n nat)) :prop (implies (not (> n 0)) (= (if (> n 0) 1 2) 2))
+  :by ((intro h) (if-false h)))
+\(tel-theorem chg ((n nat)) :prop (= (+ n 0) n)
+  :by ((change (= n n)) (rfl)))
+\(tel-theorem inj ((n nat) (m nat)) :prop (implies (equal (+ n 1) (+ m 1)) (= n m))
+  :by ((intro h) (inject h)))
+\(tel-theorem comm ((n nat) (m nat)) :prop (= (+ n m) (+ m n))
+  :by (exact (apply-fact Nat.add_comm n m)))
+\(tel-theorem reflexive ((n nat)) :prop (<= n n)
+  :by (exact (use-lean Nat.le_refl n)))
+\(tel-theorem if-fact ((n nat)) :prop (implies (> n 0) (= (if (> n 0) 1 2) 1))
+  :by ((intro h) (rw (if-pos h))))
+\(tel-theorem app-fact ((xs (list nat)) (ys (list nat)))
+  :prop (= (length (append xs ys)) (+ (length xs) (length ys)))
+  :by (exact (apply-fact List.length_append)))"))))
     (should (equal (plist-get r :diagnostics) nil))
     (should (equal (plist-get r :exit) 0))))

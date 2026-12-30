@@ -301,9 +301,10 @@ misspelt name is reported at its position before Lean runs.
 | `(unfold f ... :at h)` | Replace functions by their definitions |
 | `(exact FACT)`, `(apply FACT)`, `(exists TERM)` | Use a fact, give a witness |
 | `(split (h T...) ...)` | Split an `if`; each case names its condition. `(split)` alone leaves the goals |
+| `(if-true h)`, `(if-false h)` | Rewrite an `if` whose condition (or negation) is the fact `h` |
 | `(constructor)`, `(left)`, `(right)` | Split the goal |
 | `(generalize TERM x :as h)` | Call TERM `x` from now on; `h` says that they are equal |
-| `(subst h)`, `(revert h)`, `(funext x)`, `(congr)`, `(show PROP)` | As in Lean |
+| `(subst h)`, `(revert h)`, `(inject h)`, `(change PROP)`, `(funext x)`, `(congr)`, `(show PROP)` | As in Lean; `(inject h with e ...)` names the equations |
 | `(goal T...)`, `(all-goals T...)` | Work on the first goal, or on every goal |
 | `(decide)` | Compute the answer; works for recursive functions too, through the kernel |
 | `(rfl)`, `(trivial)`, `(assumption)`, `(contradiction)`, `(exfalso)` | As in Lean |
@@ -311,8 +312,9 @@ misspelt name is reported at its position before Lean runs.
 | `(hole)` | Show the goal at this point; the theorem stays incomplete |
 | `(lean "...")` | Lean's own tactics |
 
-A fact is a name, a theorem with arguments such as `(my-lemma n h)`, or `(lean
-"Nat.add_comm")`. A call such as `(my-total nil)` stands for the definition of
+A fact is a name, a theorem with arguments such as `(my-lemma n h)`,
+`(apply-fact List.pairwise_cons.mp h)` (also spelled `use-lean`), `(if-pos h)`
+or `(if-neg h)` for `if_pos`/`if_neg`, or `(lean "Nat.add_comm")`. A call such as `(my-total nil)` stands for the definition of
 `my-total` at that call; `simp` needs this for recursive functions, which it
 would otherwise unfold without end. `:by-lean "..."` gives a whole proof as Lean
 text.

@@ -112,7 +112,7 @@ TYPE is nil if it is not known."
    ((eq (car-safe type) 'function)
     (tel--at (tel--function arg env (nth 1 type) (nth 2 type)) 1024))
    (type (tel--at (tel--ascribe (tel--term arg env type)) 1024))
-   ((or (eq (car-safe arg) 'lean)
+   ((or (memq (car-safe arg) '(lean apply-fact use-lean if-pos if-neg))
         (memq (car (tel--lookup-fact (or (car-safe arg) arg) env)) '(hypothesis theorem)))
     (tel--fact arg env t))
    (t (tel--at (tel--ascribe (tel--term arg env nil)) 1024))))
@@ -131,6 +131,19 @@ Lean.  If NESTED, the text can be used as an argument."
           (tel--fail form "%s is a variable, not a fact" (tel--show form)))
          (`(,_ ,name . ,_) name)))
       (`(lean ,(and (pred stringp) text)) (wrap text))
+      (`(,(and op (or 'apply-fact 'use-lean))
+        ,(and (or (pred symbolp) (pred stringp)) name) . ,args)
+       (let ((text (if (stringp name) name (symbol-name (bare-symbol name)))))
+         (unless (string-match-p "\\`[^ \t\n()]+\\'" text)
+           (tel--fail (or (and (consp form) (cadr form)) form) "not a Lean name: %s" text))
+         (wrap (string-join
+                (cons text (cl-loop for a in args
+                                    collect (tel--fact-argument a nil env)))
+                " "))))
+      (`(,(and op (or 'if-pos 'if-neg)) ,h)
+       (wrap (format "(if_%s %s)"
+                     (if (eq (bare-symbol op) 'if-pos) "pos" "neg")
+                     (tel--fact-argument h nil env))))
       (`(,(and (pred symbolp) head) . ,args)
        (tel--proper-list form)
        (pcase (tel--lookup-fact head env)
@@ -228,7 +241,8 @@ tactic if it can use a list property as a fact."
 (defconst tel--compound-tactics
   '(intro induction cases simp simp-only grind omega rw unfold exact apply exists
     have all-goals goal lean by-cases split obtain subst revert funext show simpa
-    simp-all fun-induction fun-cases mutual-induction generalize hole)
+    simp-all fun-induction fun-cases mutual-induction generalize hole
+    if-true if-false inject change norm no-unfold loop-induction)
   "Tactics that `tel--tactic' treats one by one.")
 
 (defun tel--proof (form env where)
@@ -734,6 +748,23 @@ Return (LINES . ENV), with ENV as it is for the next tactic."
                    (`(,inner . ,left) (tel--pattern pattern env)))
          (setq env inner)
          (one (format "obtain %s := %s" left text))))
+      (`(,(and op (or 'if-true 'if-false)) ,h)
+       (one (format "rw [if_%s %s]"
+                    (if (eq (bare-symbol op) 'if-true) "pos" "neg")
+                    (tel--fact-argument h nil env))))
+      (`(inject ,h . ,names)
+       (pcase-let* ((hn (pcase (tel--lookup-fact h env)
+                          (`(,(or 'hypothesis 'variable) ,name) name)
+                          (_ (tel--fail (if h h form) "%s is not known here"
+                                        (tel--show h)))))
+                    (names (if (eq (car names) 'with) (cdr names) names)))
+         (if (null names)
+             (one (format "injection %s" hn))
+           (pcase-let ((`(,inner . ,leans) (tel--introduce-all names env)))
+             (setq env inner)
+             (one (format "injection %s with %s" hn (string-join leans " ")))))))
+      (`(change ,prop)
+       (one (concat "change " (tel--at (tel--prop prop env) 0))))
       (`(,(and op (or 'subst 'revert)) . ,(and names (pred identity)))
        (one (concat (symbol-name (bare-symbol op)) " "
                     (mapconcat (lambda (n)
