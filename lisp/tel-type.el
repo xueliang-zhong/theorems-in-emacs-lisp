@@ -272,7 +272,18 @@ IN-STATEMENT permits prop, expr and (lean TEXT), which no Elisp value has."
   "Return an arbitrary Lean value of TYPE, for unreachable cases."
   (pcase type
     ((or 'nat 'int) "0") ('bool "false") ('string "\"\"")
-    (`(list ,_) "[]") (`(or . ,_) "none") (_ "default")))
+    (`(list ,_) "[]") (`(or ,_ ,_) "none") (_ "default")))
+(tel-declare tel--default ((type (or null tel-ty))) string)
+
+(tel-theorem default-examples ()
+  :prop (and (equal (tel--default 'nat) "0")
+             (equal (tel--default 'int) "0")
+             (equal (tel--default 'bool) "false")
+             (equal (tel--default 'string) "\"\"")
+             (equal (tel--default '(list nat)) "[]")
+             (equal (tel--default '(or null nat)) "none")
+             (equal (tel--default 'some-name) "default"))
+  :by (simp tel--default))
 
 (defun tel--constructors (type)
   "Return the constructors of TYPE as an alist of (SYMBOL LEAN-NAME . FIELDS)."
