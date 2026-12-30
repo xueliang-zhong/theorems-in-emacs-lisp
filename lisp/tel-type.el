@@ -504,6 +504,347 @@ Mismatches are left to the type check."
   "Return TYPE as the user writes it."
   (if type (format "%s" type) "unknown"))
 
+;;;; Emacs ftype declarations
+
+(defun tel--emacs-integer-bound (bound form)
+  "Return integer BOUND, or nil for `*', in the Emacs type FORM."
+  (let ((symbol (and (symbolp bound) (bare-symbol bound))))
+    (cond ((eq symbol '*) nil)
+          ((integerp bound) bound)
+          (t (tel--fail form "invalid bound in Emacs integer type: %s"
+                        (tel--show bound))))))
+
+(defun tel--emacs-type (form)
+  "Normalize the Emacs type specifier FORM for comparison with TEL types."
+  (let ((type (tel--bare form)))
+    (pcase type
+      ('t '(e-any))
+      ('natnum '(e-int 0 nil))
+      ('integer '(e-int nil nil))
+      ((or 'boolean 'bool) '(e-bool))
+      ('string '(e-string))
+      ('list '(e-list))
+      ('cons '(e-cons))
+      ('symbol '(e-symbol))
+      ('null '(e-null))
+      ('nil '(e-null))
+      (`(or . ,_)
+       (let ((normalized (mapcar #'tel--emacs-type (cdr form))))
+         (cons 'e-or
+               (cl-mapcan (lambda (ty)
+                            (if (eq (car-safe ty) 'e-or) (cdr ty) (list ty)))
+                          normalized))))
+      (`(and . ,_)
+       (let ((normalized (mapcar #'tel--emacs-type (cdr form))))
+         (cons 'e-and
+               (cl-mapcan (lambda (ty)
+                            (if (eq (car-safe ty) 'e-and) (cdr ty) (list ty)))
+                          normalized))))
+      (`(not ,_) (list 'e-not (tel--emacs-type (nth 1 form))))
+      (`(member . ,_) (cons 'e-member (mapcar #'tel--bare (cdr form))))
+      (`(integer ,_ ,_)
+       (let ((lo (tel--emacs-integer-bound (nth 1 form) form))
+             (hi (tel--emacs-integer-bound (nth 2 form) form)))
+         (when (and lo hi (> lo hi))
+           (tel--fail form "empty integer range in Emacs type: %s" (tel--show type)))
+         (list 'e-int lo hi)))
+      (`(function ,_ ,_)
+       (let ((args (nth 1 form))
+             (result (nth 2 form)))
+         (unless (proper-list-p args)
+           (tel--fail form "a function type needs a proper list of arguments: %s"
+                      (tel--show type)))
+         (dolist (arg args)
+           (when (and (symbolp arg) (memq (bare-symbol arg) '(&optional &rest)))
+             (tel--fail arg "optional and rest arguments are not supported in ftype: %s"
+                        (tel--show arg))))
+         (list 'e-func (mapcar #'tel--emacs-type args)
+               (tel--emacs-type result))))
+      (_ (tel--fail form "unknown Emacs type: %s" (tel--show type))))))
+
+(defun tel--tel-accepts-literal-p (type value)
+  "Return non-nil if VALUE is a value of the TEL type TYPE."
+  (pcase type
+    ('nat (and (integerp value) (>= value 0)))
+    ('int (integerp value))
+    ('bool (or (eq value t) (null value)))
+    ('string (stringp value))
+    ('null (null value))
+    (`(or null ,inner) (or (null value) (tel--tel-accepts-literal-p inner value)))
+    (`(list ,elem)
+     (and (proper-list-p value)
+          (cl-loop for v in value always (tel--tel-accepts-literal-p elem v))))
+    (`(cons ,car-type ,cdr-type)
+     (and (consp value)
+          (tel--tel-accepts-literal-p car-type (car value))
+          (tel--tel-accepts-literal-p cdr-type (cdr value))))
+    ((pred tel--enum-p)
+     (and (symbolp value)
+          (and (assq value (tel-named-constructors (tel--named type))) t)))
+    ((pred tel--variant-p)
+     (let* ((constructors (tel-named-constructors (tel--named type)))
+            (tag (cond ((and (consp value) (symbolp (car value))) (car value))
+                       ((symbolp value) value)
+                       (t nil)))
+            (constructor (and tag (assq tag constructors))))
+       (cond
+        ((null constructor) nil)
+        ((null (cddr constructor)) (and (symbolp value) (eq value tag)))
+        ((and (consp value) (eq (car value) tag)
+              (= (length (cdr value)) (length (cddr constructor))))
+         (cl-loop for v in (cdr value)
+                  for field in (cddr constructor)
+                  always (tel--tel-accepts-literal-p field v)))
+        (t nil))))
+    (_ nil)))
+
+(defun tel--emacs-accepts-literal-p (emacs value)
+  "Return non-nil if VALUE has normalized Emacs type EMACS."
+  (pcase emacs
+    ('(e-any) t)
+    (`(e-or . ,parts)
+     (cl-some (lambda (part) (tel--emacs-accepts-literal-p part value)) parts))
+    (`(e-and . ,parts)
+     (cl-every (lambda (part) (tel--emacs-accepts-literal-p part value)) parts))
+    (`(e-not ,inner) (not (tel--emacs-accepts-literal-p inner value)))
+    (`(e-member . ,values) (and (member value values) t))
+    (`(e-int ,low ,high)
+     (and (integerp value)
+          (or (null low) (>= value low))
+          (or (null high) (<= value high))))
+    ('(e-bool) (or (eq value t) (null value)))
+    ('(e-string) (stringp value))
+    ('(e-null) (null value))
+    ('(e-list) (proper-list-p value))
+    ('(e-cons) (consp value))
+    ('(e-symbol) (symbolp value))
+    (`(e-func ,_ ,_) (functionp value))
+    (_ nil)))
+
+(defun tel--emacs-subtype-tel-p (emacs type)
+  "Return non-nil if every value of EMACS belongs to the TEL type TYPE."
+  (pcase emacs
+    ('(e-any) nil)
+    (`(e-or . ,parts)
+     (cl-every (lambda (part) (tel--emacs-subtype-tel-p part type)) parts))
+    (`(e-and . ,parts)
+     (cl-some (lambda (part) (tel--emacs-subtype-tel-p part type)) parts))
+    ('(e-not _) nil)
+    (`(e-member . ,values)
+     (cl-every (lambda (value) (tel--tel-accepts-literal-p type value)) values))
+    (`(e-int ,low ,_)
+     (pcase type
+       ('nat (and low (>= low 0)))
+       ('int t)
+       (_ nil)))
+    ('(e-bool)
+     (and (tel--tel-accepts-literal-p type t)
+          (tel--tel-accepts-literal-p type nil)))
+    ('(e-string) (eq type 'string))
+    ('(e-null) (tel--tel-accepts-literal-p type nil))
+    ('(e-list) nil)
+    ('(e-cons) nil)
+    ('(e-symbol) nil)
+    (`(e-func ,args ,result)
+     (and (eq (car-safe type) 'function)
+          (= (length args) (length (nth 1 type)))
+          (cl-loop for arg in args
+                   for tel-arg in (nth 1 type)
+                   always (tel--tel-subtype-emacs-p tel-arg arg))
+          (tel--emacs-subtype-tel-p result (nth 2 type))))
+    (_ nil)))
+
+(defun tel--tel-values-in-p (type values)
+  "Return non-nil if the TEL type TYPE has only values in VALUES."
+  (cond
+   ((eq type 'bool) (and (member t values) (member nil values)))
+   ((eq type 'null) (and (member nil values) t))
+   ((tel--enum-p type)
+    (cl-loop for constructor in (tel-named-constructors (tel--named type))
+             always (member (car constructor) values)))
+   ((tel--variant-p type)
+    (cl-loop for constructor in (tel-named-constructors (tel--named type))
+             always (and (null (cddr constructor))
+                         (member (car constructor) values))))
+   ((tel--option-type-p type)
+    (and (member nil values)
+         (tel--tel-values-in-p (nth 2 type) values)))
+   (t nil)))
+
+(defun tel--tel-subtype-list-p (type)
+  "Return non-nil if every TEL value of TYPE is a proper list."
+  (cond
+   ((tel--list-type-p type) t)
+   ((eq type 'null) t)
+   ((tel--option-type-p type)
+    (tel--tel-subtype-emacs-p (nth 2 type) '(e-list)))
+   ((tel--variant-p type)
+    (cl-loop for constructor in (tel-named-constructors (tel--named type))
+             always (cddr constructor)))
+   (t nil)))
+
+(defun tel--tel-subtype-cons-p (type)
+  "Return non-nil if every TEL value of TYPE is a cons cell."
+  (cond
+   ((and (consp type) (eq (car type) 'cons)) t)
+   ((tel--variant-p type)
+    (cl-loop for constructor in (tel-named-constructors (tel--named type))
+             always (cddr constructor)))
+   (t nil)))
+
+(defun tel--tel-subtype-symbol-p (type)
+  "Return non-nil if every TEL value of TYPE is a symbol."
+  (cond
+   ((memq type '(bool null)) t)
+   ((tel--enum-p type) t)
+   ((tel--variant-p type)
+    (cl-loop for constructor in (tel-named-constructors (tel--named type))
+             always (null (cddr constructor))))
+   ((tel--option-type-p type)
+    (tel--tel-subtype-emacs-p (nth 2 type) '(e-symbol)))
+   (t nil)))
+
+(defun tel--emacs-covers-cons-p (emacs)
+  "Return non-nil if normalized EMACS is a type of every cons cell."
+  (pcase emacs
+    ('(e-any) t)
+    ('(e-cons) t)
+    ('(e-list) t)
+    (`(e-or . ,parts) (cl-some #'tel--emacs-covers-cons-p parts))
+    (`(e-and . ,parts) (cl-every #'tel--emacs-covers-cons-p parts))
+    (_ nil)))
+
+(defun tel--tel-subtype-not-p (type inner)
+  "Return non-nil if no TEL value of TYPE has normalized Emacs type INNER."
+  (pcase inner
+    (`(e-member . ,values)
+     (cl-loop for value in values
+              never (tel--tel-accepts-literal-p type value)))
+    (_ nil)))
+
+(defun tel--tel-subtype-emacs-or-p (type parts)
+  "Return non-nil if TEL type TYPE is covered by the union of PARTS."
+  (cond
+   ((cl-some (lambda (part) (tel--tel-subtype-emacs-p type part)) parts) t)
+   ((eq type 'bool)
+    (and (cl-some (lambda (part) (tel--emacs-accepts-literal-p part t)) parts)
+         (cl-some (lambda (part) (tel--emacs-accepts-literal-p part nil)) parts)))
+   ((eq type 'null)
+    (cl-some (lambda (part) (tel--emacs-accepts-literal-p part nil)) parts))
+   ((tel--enum-p type)
+    (cl-loop for constructor in (tel-named-constructors (tel--named type))
+             always (cl-some (lambda (part)
+                               (tel--emacs-accepts-literal-p part (car constructor)))
+                             parts)))
+   ((tel--variant-p type)
+    (cl-loop for constructor in (tel-named-constructors (tel--named type))
+             always (if (null (cddr constructor))
+                        (cl-some (lambda (part)
+                                   (tel--emacs-accepts-literal-p part (car constructor)))
+                                 parts)
+                      (cl-some #'tel--emacs-covers-cons-p parts))))
+   ((tel--option-type-p type)
+    (and (cl-some (lambda (part) (tel--emacs-accepts-literal-p part nil)) parts)
+         (tel--tel-subtype-emacs-or-p (nth 2 type) parts)))
+   ((tel--list-type-p type)
+    (and (cl-some (lambda (part) (tel--emacs-accepts-literal-p part nil)) parts)
+         (cl-some #'tel--emacs-covers-cons-p parts)))
+   ((and (consp type) (eq (car type) 'cons))
+    (cl-some #'tel--emacs-covers-cons-p parts))
+   (t nil)))
+
+(defun tel--tel-subtype-emacs-p (type emacs)
+  "Return non-nil if every TEL value of TYPE has normalized Emacs type EMACS."
+  (pcase emacs
+    ('(e-any) t)
+    (`(e-or . ,parts) (tel--tel-subtype-emacs-or-p type parts))
+    (`(e-and . ,parts)
+     (cl-every (lambda (part) (tel--tel-subtype-emacs-p type part)) parts))
+    (`(e-not ,inner) (tel--tel-subtype-not-p type inner))
+    (`(e-member . ,values) (tel--tel-values-in-p type values))
+    (`(e-int ,low ,high)
+     (pcase type
+       ('nat (and (or (null low) (<= low 0)) (null high)))
+       ('int (and (null low) (null high)))
+       (_ nil)))
+    ('(e-bool) (tel--tel-values-in-p type '(t nil)))
+    ('(e-string) (eq type 'string))
+    ('(e-null) (tel--tel-values-in-p type '(nil)))
+    ('(e-list) (tel--tel-subtype-list-p type))
+    ('(e-cons) (tel--tel-subtype-cons-p type))
+    ('(e-symbol) (tel--tel-subtype-symbol-p type))
+    (`(e-func ,args ,result)
+     (and (eq (car-safe type) 'function)
+          (= (length args) (length (nth 1 type)))
+          (cl-loop for arg in args
+                   for tel-arg in (nth 1 type)
+                   always (tel--emacs-subtype-tel-p arg tel-arg))
+          (tel--tel-subtype-emacs-p (nth 2 type) result)))
+    (_ nil)))
+
+(defun tel--tel-coarse-type-p (type)
+  "Return non-nil if Emacs types can only approximate the TEL type TYPE."
+  (pcase type
+    (`(list ,_) t)
+    (`(cons ,_ ,_) t)
+    (`(or null ,inner) (tel--tel-coarse-type-p inner))
+    ((pred tel--enum-p) t)
+    ((pred tel--variant-p) t)
+    ((pred tel--struct-p) t)
+    ((pred tel--named) (eq (tel-named-kind (tel--named type)) 'param))
+    (_ nil)))
+
+(defun tel--ftype-arg-compatible-p (emacs type)
+  "Return non-nil if Emacs argument type EMACS agrees with TEL type TYPE."
+  (or (eq (car-safe emacs) 'e-any)
+      (tel--emacs-subtype-tel-p emacs type)
+      (and (tel--tel-coarse-type-p type)
+           (tel--tel-subtype-emacs-p type emacs))))
+
+(defun tel--ftype-return-compatible-p (emacs type)
+  "Return non-nil if Emacs return type EMACS agrees with TEL type TYPE."
+  (or (tel--emacs-subtype-tel-p emacs type)
+      (tel--tel-subtype-emacs-p type emacs)))
+
+(defun tel--check-ftype (name ftype arg-types result-type form)
+  "Check an inline Emacs FTYPE of NAME against its TEL declaration FORM.
+ARG-TYPES and RESULT-TYPE are the types of the tel-declare in FORM."
+  (unless (and (proper-list-p ftype)
+               (symbolp (car-safe ftype))
+               (eq (bare-symbol (car-safe ftype)) 'ftype)
+               (or (= (length ftype) 2) (= (length ftype) 3)))
+    (tel--fail ftype "expected (ftype (function (ARGS...) RETURN))"))
+  (when (and (cddr ftype)
+             (symbolp (nth 2 ftype))
+             (not (eq (bare-symbol (nth 2 ftype)) name)))
+    (tel--fail ftype "the ftype declaration names %s, not %s"
+               (tel--show (nth 2 ftype)) name))
+  (let* ((spec (nth 1 ftype))
+         (normalized (tel--emacs-type spec)))
+    (unless (eq (car-safe normalized) 'e-func)
+      (tel--fail spec "ftype must give a function type, not %s" (tel--show spec)))
+    (let* ((bare-spec (tel--bare spec))
+           (emacs-args (nth 1 bare-spec))
+           (emacs-result (nth 2 bare-spec))
+           (norm-args (nth 1 normalized))
+           (norm-result (nth 2 normalized)))
+      (unless (= (length norm-args) (length arg-types))
+        (tel--fail (nth 2 form)
+                   "the ftype of %s takes %d arguments, but tel-declare gives %d"
+                   name (length norm-args) (length arg-types)))
+      (cl-loop for norm-arg in norm-args
+               for emacs-arg in emacs-args
+               for tel-arg in arg-types
+               for index from 1
+               unless (tel--ftype-arg-compatible-p norm-arg tel-arg)
+               do (tel--fail (nth 2 form)
+                             "the ftype and tel-declare disagree on argument %d of %s: ftype says %s, tel-declare says %s"
+                             index name (tel--show emacs-arg) (tel--type-name tel-arg)))
+      (unless (tel--ftype-return-compatible-p norm-result result-type)
+        (tel--fail (nth 3 form)
+                   "the ftype and tel-declare disagree on the return type of %s: ftype says %s, tel-declare says %s"
+                   name (tel--show emacs-result) (tel--type-name result-type))))))
+
 
 (tel-theorem elem-list ((e (or null tel-ty)))
   :prop (equal (tel--elem (list 'list e)) e)

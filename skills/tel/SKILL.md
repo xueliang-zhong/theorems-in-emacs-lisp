@@ -107,7 +107,7 @@ reported as incomplete. If a claim cannot be proved, say which goal is open.
 
 | Form | What it is |
 |---|---|
-| `(tel-declare F ((ARG TYPE)...) TYPE OPTION...)` | The types of the `defun` of F, so that theorems can mention it |
+| `(tel-declare F ((ARG TYPE)...) TYPE OPTION...)` | The types of the `defun` of F, so that theorems can mention it; if F has an inline Emacs `(declare (ftype ...))`, it is checked against this declaration |
 | `(tel-theorem NAME ((ARG TYPE)...) :prop P :by PROOF)` | A theorem; without `:by` it is incomplete |
 | `(tel-type NAME (member A B))` | One of these symbols |
 | `(tel-type NAME (struct (SLOT TYPE)...))` | The `cl-defstruct` NAME of the same file |

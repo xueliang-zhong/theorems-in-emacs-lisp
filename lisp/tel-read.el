@@ -145,6 +145,28 @@ comes as `tel--expand-loops' left it."
       | decreasing_tactic"
   "Lean text that proves that a recursive call is smaller.")
 
+(defun tel--defun-ftypes (name forms)
+  "Return the inline ftype declarations of the defun of NAME in FORMS."
+  (let ((found (cl-loop for (_ . form) in forms
+                        when (and (eq (car-safe form) 'defun)
+                                  (symbolp (car-safe (cdr form)))
+                                  (eq (bare-symbol (cadr form)) name))
+                        return form)))
+    (when found
+      (let ((body (cdddr found)))
+        (when (and (stringp (car body)) (cdr body)) (pop body))
+        (cl-loop for clause in body
+                 while (let ((head (car-safe clause)))
+                         (and (symbolp head)
+                              (memq (bare-symbol head) '(declare interactive))))
+                 when (and (symbolp (car-safe clause))
+                           (eq (bare-symbol (car-safe clause)) 'declare))
+                 append (cl-loop for spec in (cdr clause)
+                                 when (and (proper-list-p spec)
+                                           (symbolp (car-safe spec))
+                                           (eq (bare-symbol (car-safe spec)) 'ftype))
+                                 collect spec))))))
+
 (defun tel--using-lines (facts)
   "Return Lean lines that put FACT texts in a proof's context."
   (mapcar (lambda (f) (concat "have := " f)) facts))
@@ -177,7 +199,8 @@ their types before any of their bodies."
          (decreasing (cddr (assq :termination-by options)))
          (helping (assq :using options))
          (definition (tel--find-defun name forms form))
-         (original (tel--find-defun name forms form t)))
+         (original (tel--find-defun name forms form t))
+         (ftypes (tel--defun-ftypes name forms)))
     (when (or (memq name tel--operators) (tel--struct-function name))
       (tel--fail form "%s is built in" name))
     (pcase-let* ((`(,def-pos ,arglist . ,body) definition)
@@ -191,6 +214,8 @@ their types before any of their bodies."
                    (tel--show arglist)))
       (unless (= (length params) (length (delete-dups (mapcar #'car params))))
         (tel--fail (nth 2 form) "an argument name is repeated"))
+      (dolist (ftype ftypes)
+        (tel--check-ftype name ftype (mapcar #'cadr params) type form))
       (let* ((tel--context (list (tel--binder-context binders)))
              (tel--context (if requires
                                (cons (tel--hyp (let ((tel--in-requires t)) (tel--prop requires env)))

@@ -64,9 +64,15 @@ Emacs uses these declarations for `C-h f` and native compilation.  They
 can state ranges such as `(integer 1 *)` and `(integer 0 180)`
 (`natnum` is short for `(integer 0 *)`), return
 sets such as `(member -1 1)`, and non-zero arguments such as
-`(and integer (not (member 0)))`.  TEL does not read `ftype`; the proof
-and mutation machinery use `tel-declare` and `tel-theorem`, so an `ftype`
-is documentation and compiler metadata, not a proof obligation.
+`(and integer (not (member 0)))`.
+
+`bin/tel check` compares an inline `ftype` with the `tel-declare` of the
+same function and reports an error if their argument or return types
+disagree.  Compatible refinements are allowed: a narrower input range
+such as `(integer 1 *)` for `nat`, a stronger return type such as
+`(member -1 1)` for `int`, or Emacs's coarse `list` for `(list nat)`.
+The `ftype` checks the interface; proofs and mutation testing still use
+`tel-declare` and `tel-theorem`.
 
 ### Types
 
