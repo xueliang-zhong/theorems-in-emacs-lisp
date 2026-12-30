@@ -1011,11 +1011,22 @@ grind_pattern «tel:regexp:%d» => Tel.Match.data %s %s s start
                         out))))))))
     (string-join (nreverse out) "\n")))
 
-(defun tel--mentions-text-p (program regexp)
-  "Return non-nil if the Lean text of a function in PROGRAM matches REGEXP."
-  (cl-some (lambda (item) (and (eq (tel-item-kind item) 'declare)
-                               (string-match-p regexp (tel-item-head item))))
-           (tel-program-items program)))
+(defun tel--texts-match-p (texts head-tail)
+  "Return non-nil if one of TEXTS matches the selected literal pattern.
+When HEAD-TAIL is non-nil, match `headD` or `tail`; otherwise match `match `."
+  (if (null texts) nil
+    (if (if head-tail
+            (string-match-p "\\.headD\\|\\.tail" (car texts))
+          (string-match-p "match " (car texts)))
+        t
+      (tel--texts-match-p (cdr texts) head-tail))))
+(tel-declare tel--texts-match-p
+  ((texts (list string)) (head-tail bool)) bool
+  :termination-by (length texts))
+
+(tel-theorem texts-match-p-empty ((head-tail bool))
+  :prop (not (tel--texts-match-p nil head-tail))
+  :by (simp tel--texts-match-p))
 
 (defun tel-generate (program &optional omit)
   "Return (TEXT . ORIGINS), the Lean source for PROGRAM.
@@ -1042,14 +1053,23 @@ of items; their proofs, side conditions included, are replaced by sorry."
       (dolist (i (tel-imports program)) (out (string-trim i) nil))
       (out "set_option autoImplicit false" nil)
       (out "" nil)
-      (when (tel--mentions-text-p program "match ")
+      (when (tel--texts-match-p
+             (cl-loop for item in (tel-program-items program)
+                      when (eq (tel-item-kind item) 'declare)
+                      collect (or (tel-item-head item) ""))
+             nil)
         ;; A last _ clause is good style in Lisp even if nothing is left.
         (out "set_option match.ignoreUnusedAlts true" nil)
         (out "" nil))
       ;; Lean has definitions of its own called insert, id and so on.
       (out (concat "namespace " tel-namespace) nil)
       (out "" nil)
-      (when (tel--mentions-text-p program "\\.headD\\|\\.tail") (out tel--list-facts nil))
+      (when (tel--texts-match-p
+             (cl-loop for item in (tel-program-items program)
+                      when (eq (tel-item-kind item) 'declare)
+                      collect (or (tel-item-head item) ""))
+             t)
+        (out tel--list-facts nil))
       (let ((affixes (tel--affix-facts program)))
         (unless (string-empty-p affixes) (out affixes nil)))
       (let ((regexps (tel--regexp-facts program)))
