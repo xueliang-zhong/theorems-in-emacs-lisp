@@ -61,29 +61,68 @@ Exit codes: 0 every theorem is proved, 1 a theorem failed or is incomplete,
              (not (tel-cli--positive-number-p "1 ")))
   :by (decide))
 
+(tel-type parse-result
+  (or (ok (list (cons string string)) (list string))
+      (err string)))
+
+(defun tel-cli--parse-args (rest flags options files)
+  "Parse REST with FLAGS, accumulating OPTIONS and FILES."
+  (if (null rest)
+      (if (null files)
+          (list 'err "no file given")
+        (list 'ok (reverse options) (reverse files)))
+    (let* ((arg (car rest))
+           (flag (assoc arg flags)))
+      (cond
+       ((and flag (cdr flag))
+        (if (null (cdr rest))
+            (list 'err (format "%s needs a value" arg))
+          (tel-cli--parse-args (cddr rest) flags
+                               (cons (cons arg (cadr rest)) options)
+                               files)))
+       (flag
+        (tel-cli--parse-args (cdr rest) flags
+                             (cons (cons arg "") options) files))
+       ((string-prefix-p "-" arg)
+        (list 'err (format "unknown option %s" arg)))
+       (t
+        (tel-cli--parse-args (cdr rest) flags options
+                             (cons arg files)))))))
+(tel-declare tel-cli--parse-args
+  ((rest (list string)) (flags (list (cons string bool)))
+   (options (list (cons string string))) (files (list string)))
+  parse-result
+  :termination-by (length rest))
+
 (defun tel-cli--parse (args flags)
-  "Split ARGS into (OPTIONS . FILES).
+  "Parse ARGS with FLAGS into (ok OPTIONS FILES) or (err MESSAGE).
 FLAGS is an alist of (FLAG . TAKES-VALUE)."
-  (let (options files)
-    (while args
-      (let* ((arg (pop args)) (flag (assoc arg flags)))
-        (cond
-         ((and flag (cdr flag))
-          (unless args (signal 'tel-usage (list (format "%s needs a value" arg))))
-          (push (cons arg (pop args)) options))
-         (flag (push (cons arg "") options))
-         ((string-prefix-p "-" arg)
-          (signal 'tel-usage (list (format "unknown option %s" arg))))
-         (t (push arg files)))))
-    (unless files (signal 'tel-usage '("no file given")))
-    (cons options (nreverse files))))
+  (tel-cli--parse-args args flags nil nil))
+(tel-declare tel-cli--parse
+  ((args (list string)) (flags (list (cons string bool))))
+  parse-result)
+
+(tel-theorem parse-no-args ((flags (list (cons string bool))))
+  :prop (equal (tel-cli--parse nil flags) (list 'err "no file given"))
+  :by ((unfold tel-cli--parse) (simp tel-cli--parse-args)))
+
+(defmacro tel-cli--with-parsed (form options files &rest body)
+  "Bind OPTIONS and FILES from FORM, or signal a usage error."
+  (declare (indent 3))
+  `(let ((parsed ,form))
+     (if (eq (car parsed) 'err)
+         (signal 'tel-usage (list (cadr parsed)))
+       (let ((,options (nth 1 parsed))
+             (,files (nth 2 parsed)))
+         ,@body))))
 
 (defun tel-cli--check (args)
   "Run tel check with ARGS."
-  (pcase-let* ((`(,options . ,files)
-                (tel-cli--parse args '(("--json") ("--lean-escapes")
-                                      ("--statements-from" . t))))
-               (revision (cdr (assoc "--statements-from" options)))
+  (tel-cli--with-parsed
+      (tel-cli--parse args '(("--json") ("--lean-escapes")
+                            ("--statements-from" . t)))
+      options files
+    (let* ((revision (cdr (assoc "--statements-from" options)))
                (entries
                 (mapcar (lambda (file)
                           (let* ((program (tel-read-file file))
@@ -110,11 +149,11 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
                    (unless (assoc "--json" options)
                      (tel-print-lean-escapes result (tel-lean-escapes program)))))
                results files))
-    (apply #'max (mapcar (lambda (r) (plist-get r :exit)) results))))
+    (apply #'max (mapcar (lambda (r) (plist-get r :exit)) results)))))
 
 (defun tel-cli--emit (args)
   "Run tel emit with ARGS."
-  (pcase-let ((`(,_ . ,files) (tel-cli--parse args nil)))
+  (tel-cli--with-parsed (tel-cli--parse args nil) _options files
     (when (cdr files) (signal 'tel-usage '("emit takes one file")))
     (let ((program (tel-read-file (car files))))
       (if (tel-program-errors program)
@@ -126,8 +165,7 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
 
 (defun tel-cli--obligations (args)
   "Run tel obligations with ARGS."
-  (pcase-let ((`(,options . ,files)
-               (tel-cli--parse args '(("--json")))))
+  (tel-cli--with-parsed (tel-cli--parse args '(("--json"))) options files
     (let ((results
            (mapcar (lambda (file)
                      (tel-obligations-result (tel-read-file file)))
@@ -180,8 +218,8 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
 
 (defun tel-cli--diff-test (args)
   "Run tel diff-test with ARGS."
-  (pcase-let ((`(,options . ,files)
-               (tel-cli--parse args '(("--count" . t) ("--seed" . t)))))
+  (tel-cli--with-parsed
+      (tel-cli--parse args '(("--count" . t) ("--seed" . t))) options files
     (let ((count (or (tel-cli--natural-or-nil options "--count" 100)
                      (signal 'tel-usage '("--count needs a positive number"))))
           (seed (or (cdr (assoc "--seed" options)) "tel")))
@@ -189,8 +227,9 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
 
 (defun tel-cli--mutate (args)
   "Run tel mutate with ARGS."
-  (pcase-let ((`(,options . ,files)
-               (tel-cli--parse args '(("--jobs" . t) ("--max" . t) ("--only" . t)))))
+  (tel-cli--with-parsed
+      (tel-cli--parse args '(("--jobs" . t) ("--max" . t) ("--only" . t)))
+      options files
     (when (cdr files) (signal 'tel-usage '("mutate takes one file")))
     (tel-mutate-file (car files)
                      (or (tel-cli--natural-or-nil options "--jobs" 2)
@@ -201,9 +240,10 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
 
 (defun tel-cli--bench (args)
   "Run tel bench with ARGS."
-  (pcase-let ((`(,options . ,files)
-               (tel-cli--parse args '(("--mode" . t) ("--jobs" . t) ("--sample" . t)
-                                      ("--modules" . t) ("--report" . t)))))
+  (tel-cli--with-parsed
+      (tel-cli--parse args '(("--mode" . t) ("--jobs" . t) ("--sample" . t)
+                            ("--modules" . t) ("--report" . t)))
+      options files
     (when (cdr files) (signal 'tel-usage '("bench takes one library")))
     (let* ((library (if (equal (car files) "mathlib") "Mathlib" (car files)))
            (mode (upcase (or (cdr (assoc "--mode" options)) "A")))
