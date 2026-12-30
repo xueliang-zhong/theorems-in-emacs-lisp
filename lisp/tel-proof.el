@@ -140,6 +140,11 @@ Lean.  If NESTED, the text can be used as an argument."
                 (cons text (cl-loop for a in args
                                     collect (tel--fact-argument a nil env)))
                 " "))))
+      (`(literal-length ,(and (pred stringp) literal))
+       (tel--proper-list form)
+       (tel--nargs form 1 1)
+       (wrap (format "show String.length %s = %d from by decide"
+                     (tel--lean-string literal form) (length literal))))
       (`(,(and op (or 'if-pos 'if-neg)) ,h)
        (wrap (format "(if_%s %s)"
                      (if (eq (bare-symbol op) 'if-pos) "pos" "neg")
@@ -821,9 +826,37 @@ Return (LINES . ENV), with ENV as it is for the next tactic."
                         (tel--location options env))
                 (and (not (eq op 'grind)) (tel--simp-hint facts))))))
       (`(rw . ,args)
-       (pcase-let ((`(,facts . ,options) (tel--split-options args '(:at))))
+       (pcase-let* ((`(,facts . ,options) (tel--split-options args '(:at :after)))
+                    (after (cddr (assq :after options)))
+                    (before (when after
+                              (tel--tactics (tel--tactic-list after form) env indent))))
          (unless facts (tel--fail form "rw needs a fact"))
-         (one (concat "rw" (tel--fact-list facts env t) (tel--location options env)))))
+         (cons (append before
+                       (list (tel--line form indent
+                                        (concat "rw" (tel--fact-list facts env t)
+                                                (tel--location options env)))))
+               env)))
+      (`(,(and op (or 'norm 'simp-only-raw)) . ,args)
+       (pcase-let* ((`(,facts . ,options) (tel--split-options args '(:at))))
+         (one (concat "simp only" (tel--fact-list facts env t)
+                      (tel--location options env))
+              (tel--simp-hint facts))))
+      (`(no-unfold . ,args)
+       (pcase-let* ((`(,names . ,options) (tel--split-options args '(:at))))
+         (unless names (tel--fail form "no-unfold needs a function"))
+         (let ((leann (mapcar
+                       (lambda (n)
+                         (pcase n
+                           ((and (pred symbolp) n)
+                            (pcase (tel--lookup-fact n env)
+                              (`(function ,name . ,_) name)
+                              (_ (symbol-name (bare-symbol n)))))
+                           ((pred stringp) n)
+                           (_ (tel--fail n "expected a function name or string"))))
+                       names)))
+           (one (format "simp [%s]%s"
+                        (string-join (mapcar (lambda (n) (concat "- " n)) leann) ", ")
+                        (tel--location options env))))))
       (`(unfold . ,(and args (pred identity)))
        (pcase-let* ((`(,names . ,options) (tel--split-options args '(:at)))
                     (at (tel--location options env)))

@@ -294,7 +294,9 @@ misspelt name is reported at its position before Lean runs.
 | `(fun-induction (f x) [:args (a ...)] CASE...)`, `(fun-cases (f x) CASE...)` | Follow the recursion or the branches of `f`; a case `((x h ih) T...)` names the arguments that change, the conditions and the induction hypotheses. `:args` adds arguments omitted after the function name |
 | `(loop-induction (f a ...) :invariant (lambda (p ...) P) CASE...)` | Prove `P` for every call by `fun-induction`, without generalizing the concrete initial arguments `a`, then apply it at `a`; `P` may imply what is left to prove |
 | `(mutual-induction f)` | For functions that call each other; see below |
-| `(simp FACT... :at h)`, `(simp-only ...)`, `(rw ...)` | Rewrite; `(<- FACT)` goes from right to left |
+| `(simp FACT... :at h)`, `(simp-only ... :at h)`, `(rw ... :at h)` | Rewrite; `(<- FACT)` goes from right to left |
+| `(norm FACT...)`, `(no-unfold NAME...)` | Normalize with only these facts; simplify without unfolding these names |
+| `(rw FACT... :after (norm ...))` | Run the `:after` tactics first, then rewrite |
 | `(simpa FACT... :using FACT)`, `(simp-all FACT...)` | Simplify the goal and a fact, or everything |
 | `(grind FACT...)` | General automation |
 | `(omega)` | Linear arithmetic, Lisp division included |

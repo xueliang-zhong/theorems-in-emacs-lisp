@@ -80,7 +80,18 @@ On failure return the error as a string."
          ("(change (= n n))" "change n = n")
          ("((intro h) (rw (if-pos h)))" "intro h" "rw [(if_pos h)]")
          ("(exact (apply-fact Nat.add_comm n n))" "exact Nat.add_comm n n")
-         ("(exact (use-lean Nat.le_refl n))" "exact Nat.le_refl n")))
+         ("(exact (use-lean Nat.le_refl n))" "exact Nat.le_refl n")
+         ("(norm my-half)" "simp only [my_half]")
+         ("(norm)" "simp only")
+         ("(no-unfold my-len)" "simp [- my_len]")
+         ("((intro h) (no-unfold List.append my-half :at h))"
+          "intro h" "simp [- List.append, - my_half] at h")
+         ("((intro h) (rw h :after (norm my-half)))"
+          "intro h" "simp only [my_half]" "rw [h]")
+         ("(rw (literal-length \"abc\"))"
+          "rw [show String.length \"abc\" = 3 from by decide]")
+         ("(exact (literal-length \"abc\"))"
+          "exact show String.length \"abc\" = 3 from by decide")))
     (should (equal (cons proof (tel-test-proof
                                 "((n nat) (xs (list nat)) (b bool))" proof))
                    (cons proof lines)))))
@@ -118,6 +129,8 @@ On failure return the error as a string."
           "the invariant takes 2 parameters")
          ("(loop-induction (my-len xs))" "expected (loop-induction")
          ("(exact (apply-fact \"bad name\" n))" "not a Lean name")
+         ("(no-unfold)" "no-unfold needs a function")
+         ("(norm [] )" "no square brackets")
          ("(induction n (nil (rfl)))" "expected zero or succ")
          ("(induction n ((succ a b c) (rfl)))" "too many names")
          ("(cases b ((t x y) (rfl)))" "too many names")
@@ -218,5 +231,28 @@ for the proof and usable with arguments afterwards."
 \(tel-theorem app-fact ((xs (list nat)) (ys (list nat)))
   :prop (= (length (append xs ys)) (+ (length xs) (length ys)))
   :by (exact (apply-fact List.length_append)))"))))
+    (should (equal (plist-get r :diagnostics) nil))
+    (should (equal (plist-get r :exit) 0))))
+
+(ert-deftest tel-proof-normalization-and-literal-length ()
+  "`norm`, `no-unfold`, `rw :after` and literal length helpers work in Lean."
+  (let ((r (tel-check-program
+            (tel-test-read "
+\(tel-theorem lit ((n nat))
+  :prop (= (+ (literal-length \"abc\") n) (+ 3 n))
+  :by ((rw (literal-length \"abc\"))))
+\(tel-theorem lit-simp ((n nat))
+  :prop (= (+ (literal-length \"abc\") n) (+ 3 n))
+  :by ((norm (literal-length \"abc\"))))
+\(tel-theorem norm-at ((xs (list nat)) (ys (list nat)))
+  :prop (implies (= (length xs) (length ys))
+                (= (length (append xs ys)) (+ (length xs) (length xs))))
+  :by ((intro h) (norm h) (rw (apply-fact List.length_append)) (omega)))
+\(tel-theorem no-unfold-test ((xs (list nat)))
+  :prop (= (length (append xs nil)) (length xs))
+  :by ((no-unfold List.append)))
+\(tel-theorem with-after ((n nat))
+  :prop (= (+ n 0) n)
+  :by ((rw (apply-fact Nat.add_zero n) :after (change (= (+ n 0) n)))))"))))
     (should (equal (plist-get r :diagnostics) nil))
     (should (equal (plist-get r :exit) 0))))

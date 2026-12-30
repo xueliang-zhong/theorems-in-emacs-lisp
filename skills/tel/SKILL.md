@@ -161,7 +161,9 @@ runs.
 | `(loop-induction (f a ...) :invariant (lambda (p ...) P) CASE...)` | Prove `P` by `fun-induction` and apply it at the actual arguments `a`, keeping literals like `0` and `nil` |
 | `(obtain (x (h k)) FACT)` | Take a fact apart |
 | `(split (h T...) ...)`, `(unfold f :at h)`, `(generalize TERM x :as e)` | |
-| `(simp FACT...)`, `(rw FACT...)`, `(simpa ... :using FACT)`, `(simp-all)` | Rewrite; `(<- FACT)` goes backwards |
+| `(simp FACT...)`, `(simp-only FACT... :at h)`, `(rw FACT... :at h)`, `(simpa ... :using FACT)`, `(simp-all)` | Rewrite; `(<- FACT)` goes backwards |
+| `(norm FACT...)`, `(no-unfold NAME...)`, `(rw FACT... :after TACTIC...)` | Normalize with only these facts, simplify without unfolding names, or run tactics before rewriting |
+| `(literal-length "abc")` | `String.length "abc"` as a term; the equation `String.length "abc" = 3` as a fact |
 | `(grind FACT...)`, `(omega)`, `(decide)` | Automation; `decide` computes, also recursive functions |
 | `(exact FACT)`, `(apply FACT)`, `(exists TERM)`, `(constructor)`, `(left)` | |
 | `(goal T...)`, `(all-goals T...)` | One goal, or each |
