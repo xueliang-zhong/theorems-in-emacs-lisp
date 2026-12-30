@@ -153,3 +153,27 @@ such as 0 are not generalized into the goal."
                    '("fun_induction «sum-to/add» n i acc with"
                      "| case1 i_1 acc_1 a =>" "rfl"
                      "| case2 i_1 acc_1 a ih =>" "rfl")))))
+
+(ert-deftest tel-loop-dolist-generated-functions-are-unfoldable ()
+  "A generated `dolist` step function is also an ordinary declared function."
+  (let ((r (tel-check-program
+            (tel-test-read "
+\(defun chain (from steps)
+  (let (found)
+    (dolist (step steps (nreverse found))
+      (when (equal (car step) from)
+        (setq from (cdr step))
+        (push from found)))))
+\(tel-declare chain ((from string) (steps (list (cons string string)))) (list string)
+  :locals ((found (list string))))
+\(tel-theorem chain-step ((from string) (step (cons string string))
+                         (rest (list (cons string string))))
+  :prop (equal (chain/dolist-step rest rest from nil)
+               (chain/dolist-step rest rest from nil))
+  :by ((rw (chain/dolist-step rest rest from nil))))
+\(tel-theorem chain-unfold ((from string) (steps (list (cons string string))))
+  :prop (equal (chain/dolist-step steps steps from nil)
+               (chain/dolist-step steps steps from nil))
+  :by ((unfold chain/dolist-step)))"))))
+    (should (equal (plist-get r :diagnostics) nil))
+    (should (equal (plist-get r :exit) 0))))

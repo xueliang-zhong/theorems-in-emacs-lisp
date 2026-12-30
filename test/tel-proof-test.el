@@ -256,3 +256,14 @@ for the proof and usable with arguments afterwards."
   :by ((rw (apply-fact Nat.add_zero n) :after (change (= (+ n 0) n)))))"))))
     (should (equal (plist-get r :diagnostics) nil))
     (should (equal (plist-get r :exit) 0))))
+
+(ert-deftest tel-proof-lean-fact-errors-map-to-source ()
+  "An arity or type error from a Lean fact is reported at its .el form."
+  (let* ((r (tel-check-program
+             (tel-test-read "(tel-theorem bad ((n nat)) :prop (= (+ n n) (+ n n))
+  :by ((exact (apply-fact Nat.add_comm n))))")))
+         (d (car (plist-get r :diagnostics))))
+    (should (equal (plist-get r :exit) 1))
+    (should (= (plist-get d :line) 2))
+    (should (<= 8 (plist-get d :column)))
+    (should (string-match-p "Nat.add_comm" (plist-get d :message)))))
