@@ -45,9 +45,24 @@ character of TEXT, or nil if escapes make it unclear."
                     (if (eq (char-after) ?\n) (forward-char 1)
                       (setq clear nil)))))))
 
+(defun tel--dedent-width (text)
+  "Return the number of leading blanks in TEXT."
+  (- (length text) (length (string-trim-left text))))
+(tel-declare tel--dedent-width ((text string)) nat)
+
+(tel-theorem dedent-width-within ((text string))
+  :prop (<= (tel--dedent-width text) (length text))
+  :by ((unfold tel--dedent-width)
+       (have h :from (apply-fact Tel.Str.trimLeft_length text))
+       (omega)))
+
+(tel-theorem dedent-width-empty ()
+  :prop (equal (tel--dedent-width "") 0)
+  :by ((unfold tel--dedent-width) (simp)))
+
 (defun tel--dedent (lines)
   "Remove the indentation that LINES share, not counting the first line."
-  (let* ((width (lambda (l) (- (length l) (length (string-trim-left l)))))
+  (let* ((width (lambda (l) (tel--dedent-width l)))
          (common (cl-loop for (text . _) in (cdr lines)
                           unless (string-blank-p text)
                           minimize (funcall width text)))

@@ -72,6 +72,31 @@ SAMPLE greater than 1, only every SAMPLE-th theorem is checked."
             :seconds (round (- (float-time) start))
             :failures (all :failures) :broken (all :broken)))))
 
+(defun tel-bench--mode-label (mode)
+  "Return the mode description shown in the report."
+  (if (equal mode "A") "A, isolated" "B, full rebuild"))
+(tel-declare tel-bench--mode-label ((mode string)) string)
+
+(tel-theorem mode-label-iff ((mode string))
+  :prop (iff (equal (tel-bench--mode-label mode) "A, isolated")
+             (equal mode "A"))
+  :by ((unfold tel-bench--mode-label) (split) (all-goals (simp-all))))
+
+(defun tel-bench--selection-label (sample)
+  "Return the selection description for SAMPLE."
+  (if (= 1 sample) "every theorem"
+    (format "a sample, one theorem in %d" sample)))
+(tel-declare tel-bench--selection-label ((sample nat)) string)
+
+(tel-theorem selection-label-examples ((sample nat))
+  :prop (and (equal (tel-bench--selection-label 1) "every theorem")
+             (implies (> sample 1)
+                      (string-prefix-p "a sample" (tel-bench--selection-label sample))))
+  :by ((constructor)
+       (unfold tel-bench--selection-label) (simp)
+       (intro h) (unfold tel-bench--selection-label) (split)
+       (all-goals (simp-all h))))
+
 (defun tel-bench--categories (failures)
   "Return an alist of (CATEGORY . COUNT) for FAILURES, largest first."
   (let (counts)
@@ -103,10 +128,9 @@ SAMPLE greater than 1, only every SAMPLE-th theorem is checked."
                (if (zerop total) "0"
                  (format "%.3f" (/ (ffloor (/ (* 100000.0 pass) total)) 1000))))
        (format "| Mode | %s |\n"
-               (if (equal (plist-get result :mode) "A") "A, isolated" "B, full rebuild"))
+               (tel-bench--mode-label (plist-get result :mode)))
        (format "| Selection | %s |\n"
-               (if (= 1 (plist-get result :sample)) "every theorem"
-                 (format "a sample, one theorem in %d" (plist-get result :sample))))
+               (tel-bench--selection-label (plist-get result :sample)))
        (if (equal (plist-get result :mode) "B")
            (format "| Other declarations | %d, %d of them wrong |\n" (plist-get result :other)
                    (length (plist-get result :broken)))

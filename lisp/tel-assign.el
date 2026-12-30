@@ -57,11 +57,25 @@ makes, which are run against Lean's."
   "Where the match of DATA begins, or nil."
   (car (car data)))
 
+(defun tel--regex-clamped (p string)
+  "Return (BEGIN . END) of the match range P clamped to STRING."
+  (let* ((end (min (cdr p) (length string))) (begin (min (car p) end)))
+    (cons begin end)))
+(tel-declare tel--regex-clamped
+  ((p (cons nat nat)) (string string)) (cons nat nat))
+
+(tel-theorem regex-clamped-bounds ((p (cons nat nat)) (string string))
+  :prop (let ((bounds (tel--regex-clamped p string)))
+          (and (<= (car bounds) (cdr bounds))
+               (<= (cdr bounds) (length string)))
+          )
+  :by ((unfold tel--regex-clamped) (simp) (omega)))
+
 (defun tel--regex-group (data n string &optional _form)
   "Group N of DATA in STRING, as `match-string', or nil."
   (when-let* ((p (nth n data)))
-    (let* ((end (min (cdr p) (length string))) (begin (min (car p) end)))
-      (substring string begin end))))
+    (let ((bounds (tel--regex-clamped p string)))
+      (substring string (car bounds) (cdr bounds)))))
 
 (defun tel--regex-bound (data n last &optional _form)
   "Where group N of DATA begins, or with LAST ends, or nil."

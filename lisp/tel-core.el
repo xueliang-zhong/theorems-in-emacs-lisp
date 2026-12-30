@@ -193,14 +193,29 @@ Return a list with \"ok\" or the reason for rejection for each."
 
 ;;;; Round trips
 
+(defun tel-core--pipeline-args (mode module prefix shard shards)
+  "Return the export/import arguments of one round-trip pipeline."
+  (list mode module prefix (number-to-string shard) (number-to-string shards)))
+(tel-declare tel-core--pipeline-args
+  ((mode string) (module string) (prefix string) (shard nat) (shards nat))
+  (list string))
+
+(tel-theorem pipeline-args-shape
+    ((mode string) (module string) (prefix string) (shard nat) (shards nat))
+  :prop (and (equal (length (tel-core--pipeline-args mode module prefix shard shards)) 5)
+             (equal (nth 0 (tel-core--pipeline-args mode module prefix shard shards)) mode)
+             (equal (nth 2 (tel-core--pipeline-args mode module prefix shard shards)) prefix)
+             (equal (nth 4 (tel-core--pipeline-args mode module prefix shard shards))
+                    (number-to-string shards)))
+  :by ((unfold tel-core--pipeline-args) (simp)))
+
 (defun tel-core-pipeline (mode module prefix shard shards &optional filter)
   "Return a shell command that sends theorems through Elisp and back.
 MODE is \"isolated\" or \"rebuild\".  MODULE is imported, and theorems in
 modules under PREFIX are selected; of these, every SHARDS-th starting at
 SHARD.  FILTER replaces the Elisp stage, for tests."
   (let ((program (tel-core--program))
-        (args (list mode module prefix (number-to-string shard)
-                    (number-to-string shards))))
+        (args (tel-core--pipeline-args mode module prefix shard shards)))
     (cl-flet ((command (&rest words) (mapconcat #'shell-quote-argument words " ")))
       (concat (apply #'command program "export" args)
               " | "

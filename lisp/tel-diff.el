@@ -208,6 +208,16 @@ The functions see each other but do not replace anything in Emacs."
   "Return non-nil if inputs for ITEM can be generated."
   (not (assq 'function (cl-remove-if-not #'consp (tel--diff-types item)))))
 
+(defun tel--diff-input-size (try n count)
+  "Return the size budget for attempt TRY, N accepted so far, among COUNT."
+  (min 12 (/ (* 16 (max n (/ try 10))) count)))
+(tel-declare tel--diff-input-size ((try nat) (n nat) (count nat)) nat
+  :requires (> count 0))
+
+(tel-theorem diff-input-size-bounds ((try nat) (n nat) (count nat))
+  :prop (implies (> count 0) (<= (tel--diff-input-size try n count) 12))
+  :by ((intro h) (unfold tel--diff-input-size) (omega)))
+
 (defun tel--generate-inputs (item requires count big)
   "Return up to COUNT argument lists for ITEM that satisfy REQUIRES."
   (let ((types (tel--diff-types item))
@@ -216,7 +226,7 @@ The functions see each other but do not replace anything in Emacs."
              ;; Small inputs first: they make the most readable reports.
              ;; Rejected ones count too, or a precondition that no small
              ;; input satisfies would never see a larger one.
-             for size = (min 12 (/ (* 16 (max n (/ try 10))) count))
+             for size = (tel--diff-input-size try n count)
              for args = (mapcar (lambda (ty) (tel--random-value ty size big)) types)
              do (when (ignore-errors (apply requires args))
                   (push args inputs)
