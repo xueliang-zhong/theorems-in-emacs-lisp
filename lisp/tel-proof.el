@@ -141,6 +141,11 @@ character of TEXT, or nil if escapes make it unclear."
           (simp)
           (rw ih)))))
 
+(tel-theorem dedent-line-length
+    ((line (cons string (or null nat))) (common (or null nat)))
+  :prop (<= (length (car (tel--dedent-line line common))) (length (car line)))
+  :by ((unfold tel--dedent-line) (simp) (omega)))
+
 (tel-theorem dedent-length ((lines (list (cons string (or null nat)))))
   :prop (equal (length (tel--dedent lines)) (length lines))
   :by ((cases lines
