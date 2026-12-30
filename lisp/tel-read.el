@@ -83,7 +83,7 @@
          (by-lean (cdr (assq :by-lean options)))
          (name (tel--define-name (nth 1 form) form))
          (env (tel--bind-args (nth 2 form) nil t))
-         (binders (append (tel--param-binders params) (cdr env)))
+         (binders (append (tel--param-binders (mapcar #'tel--lean-type params)) (cdr env)))
          (tel--context (list (tel--binder-context binders)))
          (statement (tel--prop (cddr prop) (car env))))
     (when (and by by-lean)
@@ -180,7 +180,7 @@ their types before any of their bodies."
                  (type (tel--parse-type (nth 3 form)))
                  (lean-name (tel--define-name (nth 1 form) form))
                  (`(,env . ,value-binders) (tel--bind-args (nth 2 form) nil nil))
-                 (binders (append (tel--param-binders type-params) value-binders))
+                 (binders (append (tel--param-binders (mapcar #'tel--lean-type type-params)) value-binders))
                  (params (reverse env)))
       (unless (equal (tel--bare arglist) (mapcar #'car params))
         (tel--fail (nth 2 form) "the arguments differ from the defun: %s"
@@ -661,7 +661,7 @@ give, so a proof can go through the rules with cases and induction."
             (make-tel-item
              :kind 'type :name symbol :form (tel--bare form) :pos pos :lean-name lean
              :head (format "inductive %s%s : %s where\n%s" lean
-                           (mapconcat (lambda (b) (concat " " b)) (tel--param-binders types) "")
+                           (mapconcat (lambda (b) (concat " " b)) (tel--param-binders (mapcar #'tel--lean-type types)) "")
                            signature
                            (mapconcat (lambda (r) (concat (nth 2 r) (nth 3 r))) rules "\n"))))
         (tel-untranslatable

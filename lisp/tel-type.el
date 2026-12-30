@@ -467,10 +467,16 @@ Return their names.  They last as long as the binding of
                  tel--named-types)
            collect symbol))
 
-(defun tel--param-binders (params)
-  "Return Lean binders for the type parameters PARAMS."
-  (cl-loop for p in params for lean = (tel--lean-type p)
-           collect (format "{%s : Type} [DecidableEq %s] [Inhabited %s]" lean lean lean)))
+(defun tel--param-binders (leans)
+  "Return Lean binders for the type parameter names LEANS."
+  (mapcar (lambda (lean)
+            (format "{%s : Type} [DecidableEq %s] [Inhabited %s]" lean lean lean))
+          leans))
+(tel-declare tel--param-binders ((leans (list string))) (list string))
+
+(tel-theorem param-binders-empty ()
+  :prop (null (tel--param-binders nil))
+  :by (simp tel--param-binders))
 
 (defun tel--substitute (type bindings)
   "Replace the type parameters in TYPE by their values in the alist BINDINGS."
