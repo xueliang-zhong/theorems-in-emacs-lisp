@@ -29,11 +29,11 @@ bin/tel check --lean-escapes FILE.el          # list raw Lean escape uses and co
 
 `tel obligations` does not run Lean. It reads the translation IR and highlights
 explicit theorems (marking a missing `:by`), side conditions inside theorem
-statements, and implicit side or termination obligations from declarations
-that no `tel-theorem` states, with source locations. For each side or
-termination condition it also says whether the automatic tactic handles it or
-which `:using` theorems and facts support it, as a checklist for writing
-proofs.
+statements, implicit side or termination obligations from declarations that no
+`tel-theorem` states, and top-level defuns that have no `tel-declare` yet, with
+source locations. For each side or termination condition it also says whether
+the automatic tactic handles it or which `:using` theorems and facts support
+it, as a checklist for writing proofs.
 
 1. Write the `defun`, then its `tel-declare`. Check: an error here is about the
    translation, such as a type that tel cannot tell, or a side condition.

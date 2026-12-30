@@ -35,12 +35,13 @@ REV, so that a person can see when a theorem was changed instead of proved.
 
 `bin/tel obligations` reads the translation IR without running Lean. It
 pretty-prints every explicit theorem (saying whether `:by` is present), every
-side condition that tel emits for a theorem statement, and every implicit side
+side condition that tel emits for a theorem statement, every implicit side
 condition or termination condition from a `tel-declare` that no `tel-theorem`
-states, each with its source location. Each side or termination condition says
-whether it is handled by the automatic tactic or supported by `:using`
-theorems or other facts; `--json` gives the same list as data, which is useful
-when handing the open obligations to another person or agent.
+states, and every top-level `defun` that has no `tel-declare` yet, each with
+its source location. Each side or termination condition says whether it is
+handled by the automatic tactic or supported by `:using` theorems or other
+facts; `--json` gives the same list as data, which is useful when handing the
+open obligations to another person or agent.
 
 `tel-declare` gives a `defun` its types, so that theorems can mention it; see
 [examples/sum.el](examples/sum.el). Where the translation is only faithful

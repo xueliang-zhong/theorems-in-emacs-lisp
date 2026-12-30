@@ -571,22 +571,53 @@ THEOREM-NAMES are the theorem names of PROGRAM."
           sides)))
       (_ nil))))
 
+(defun tel--source-defuns (program)
+  "Return (NAME POS ARGLIST) for each top-level defun of PROGRAM."
+  (with-current-buffer (tel-program-buffer program)
+    (save-excursion
+      (let ((symbols-with-pos-enabled t))
+        (cl-loop for (pos . form) in (tel--read-forms)
+                 when (and (eq (car-safe form) 'defun)
+                           (symbolp (car-safe (cdr form)))
+                           (cadr form))
+                 collect (list (bare-symbol (cadr form)) pos
+                               (tel--bare (nth 2 form))))))))
+
+(defun tel--unannotated-obligations (program)
+  "Return obligations for the defuns of PROGRAM without a tel-declare."
+  (let ((declared (cl-loop for item in (tel-program-items program)
+                           when (eq (tel-item-kind item) 'declare)
+                           collect (tel-item-name item)))
+        out)
+    (pcase-dolist (`(,name ,pos ,arglist) (tel--source-defuns program))
+      (unless (memq name declared)
+        (push (tel--obligation-at
+               program pos "function" name
+               :origin "unannotated-function"
+               :status "no-tel-declare"
+               :message "no tel-declare: not translated or covered by any tel-theorem"
+               :statement (string-trim
+                           (pp-to-string (list 'defun name arglist))))
+              out)))
+    (nreverse out)))
+
 (defun tel-obligations (program)
   "Return the proof obligations of PROGRAM in source order.
 Each obligation is a plist with :kind, :name, :origin, :line, :column,
 :message and :statement.  :origin is \"theorem\" for a tel-theorem,
-\"inside-theorem\" for a side condition of its statement, and
+\"inside-theorem\" for a side condition of its statement,
 \"implicit-declaration\" for a side condition or termination condition
-of a tel-declare that no tel-theorem states.  A theorem also has
-:status, and a side condition has :index.  Side conditions and
-termination conditions have :support (\"auto\" or \"using\"),
-:theorems naming the :using theorems that support them, and
-:other-facts for :using facts that are not theorems."
+of a tel-declare that no tel-theorem states, and
+\"unannotated-function\" for a top-level defun without a tel-declare.
+A theorem also has :status, and a side condition has :index.  Side
+conditions and termination conditions have :support (\"auto\" or
+\"using\"), :theorems naming the :using theorems that support them,
+and :other-facts for :using facts that are not theorems."
   (let ((theorem-names (tel--theorem-names program))
         out)
     (dolist (item (tel-program-items program))
       (setq out (append out (tel--obligations-of-item program item theorem-names))))
-    out))
+    (append out (tel--unannotated-obligations program))))
 
 (defun tel-obligations-result (program)
   "Return the obligations result plist for PROGRAM."
@@ -654,6 +685,8 @@ termination conditions have :support (\"auto\" or \"using\"),
           ("inside-theorem"
            (princ (format "%sinside-theorem side condition %d (%s): %s\n"
                           at (plist-get o :index) support (plist-get o :message))))
+          ("unannotated-function"
+           (princ (format "%sunannotated function: %s\n" at (plist-get o :message))))
           (_
            (princ (format "%sexplicit theorem: %s\n" at (plist-get o :message)))))
         (tel--print-indented-text (or (plist-get o :statement) ""))))
@@ -678,13 +711,15 @@ termination conditions have :support (\"auto\" or \"using\"),
                           (and (equal (plist-get o :origin) "implicit-declaration")
                                (equal (plist-get o :support) "auto")))
                         obligations))
-            (via-using (- implicit automatic)))
+            (via-using (- implicit automatic))
+            (unannotated (funcall by-origin "unannotated-function")))
         (princ (format (concat "%s: %d proof obligations: %d explicit theorems (%d missing proof), "
                                "%d theorem-internal side conditions, %d implicit declaration obligations "
-                               "(%d side conditions, %d terminations; %d automatic tactic, %d via :using)\n")
+                               "(%d side conditions, %d terminations; %d automatic tactic, %d via :using), "
+                               "%d unannotated functions\n")
                        (plist-get result :file) (length obligations)
                        theorems missing inside implicit implicit-sides implicit-terminations
-                       automatic via-using)))))
+                       automatic via-using unannotated)))))
   nil)
 
 ;;;; Output

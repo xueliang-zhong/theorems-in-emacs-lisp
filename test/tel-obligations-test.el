@@ -70,6 +70,21 @@
       (should (equal (append (plist-get o :other-facts) nil)
                      '("(lean \"Nat.add_comm\")"))))))
 
+(ert-deftest tel-obligations-unannotated-functions ()
+  (let* ((program (tel-test-read "(defun plain (x) (- x 1))
+(defun declared (x) x)
+(tel-declare declared ((x nat)) nat)"))
+         (obligations (tel-obligations program))
+         (unannotated (cl-remove-if-not
+                       (lambda (o) (equal (plist-get o :origin) "unannotated-function"))
+                       obligations)))
+    (should (= (length unannotated) 1))
+    (should (equal (plist-get (car unannotated) :name) "plain"))
+    (should (equal (plist-get (car unannotated) :kind) "function"))
+    (should (equal (plist-get (car unannotated) :status) "no-tel-declare"))
+    (should (string-match-p "(defun plain (x))"
+                            (plist-get (car unannotated) :statement)))))
+
 (ert-deftest tel-obligations-untranslatable ()
   (let* ((result (tel-obligations-result
                   (tel-test-read "(tel-theorem a () :prop (f))")))
@@ -89,7 +104,7 @@
     (should (string-match-p
              "FILE:3:1: obligation: t: explicit theorem: proof missing (add :by)" (cdr r)))
     (should (string-match-p
-             "FILE: 2 proof obligations: 1 explicit theorems (1 missing proof), 0 theorem-internal side conditions, 1 implicit declaration obligations (1 side conditions, 0 terminations; 1 automatic tactic, 0 via :using)"
+             "FILE: 2 proof obligations: 1 explicit theorems (1 missing proof), 0 theorem-internal side conditions, 1 implicit declaration obligations (1 side conditions, 0 terminations; 1 automatic tactic, 0 via :using), 0 unannotated functions"
              (cdr r))))
   (let* ((r (tel-test-obligations-cli "(tel-theorem t () :prop t)" "obligations" "--json"))
          (json (json-parse-string (cdr r) :object-type 'alist))
@@ -103,6 +118,14 @@
   (let ((r (tel-test-obligations-cli "(tel-theorem a () :prop (f))" "obligations")))
     (should (equal (car r) 2))
     (should (string-match-p "FILE:1:25: error: f is not supported" (cdr r))))
+  (let ((r (tel-test-obligations-cli "(defun plain (x) x)" "obligations")))
+    (should (equal (car r) 0))
+    (should (string-match-p
+             "FILE:1:1: obligation: plain: unannotated function: no tel-declare: not translated or covered by any tel-theorem"
+             (cdr r)))
+    (should (string-match-p
+             "FILE: 1 proof obligations: 0 explicit theorems (0 missing proof), 0 theorem-internal side conditions, 0 implicit declaration obligations (0 side conditions, 0 terminations; 0 automatic tactic, 0 via :using), 1 unannotated functions"
+             (cdr r))))
   (let ((r (tel-test-obligations-cli
             "(tel-theorem helper ((n nat)) :prop (= n n) :by-lean \"trivial\")
 (defun f (n) (if (= n 0) 0 (f (- n 1))))
