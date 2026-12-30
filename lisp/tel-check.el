@@ -732,6 +732,11 @@ and :other-facts for :using facts that are not theorems."
                (concat "supported by :using fact " fact))
   :by (simp tel--obligation-support-text))
 
+(tel-theorem obligation-support-two-theorems ((a string) (b string))
+  :prop (equal (tel--obligation-support-text "using" (list a b) nil)
+               (concat "supported by :using theorems " (concat a ", " b)))
+  :by (simp tel--obligation-support-text))
+
 (defun tel-print-obligations (result)
   "Print the proof obligations of the file in RESULT."
   (dolist (d (plist-get result :diagnostics))
