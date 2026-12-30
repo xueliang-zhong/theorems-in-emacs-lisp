@@ -71,7 +71,7 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
          ((and flag (cdr flag))
           (unless args (signal 'tel-usage (list (format "%s needs a value" arg))))
           (push (cons arg (pop args)) options))
-         (flag (push (cons arg t) options))
+         (flag (push (cons arg "") options))
          ((string-prefix-p "-" arg)
           (signal 'tel-usage (list (format "unknown option %s" arg))))
          (t (push arg files)))))
@@ -137,18 +137,44 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
         (mapc #'tel-print-obligations results))
       (apply #'max (mapcar (lambda (r) (plist-get r :exit)) results)))))
 
-(defun tel-cli--natural (options flag default)
-  "Return the number given for FLAG in OPTIONS, or DEFAULT."
-  (let ((value (cdr (assoc flag options))))
-    (cond ((null value) default)
-          ((tel-cli--positive-number-p value) (string-to-number value))
-          (t (signal 'tel-usage (list (format "%s needs a positive number" flag)))))))
+(defun tel-cli--digits-value (digits)
+  "Return the number whose decimal character codes are DIGITS."
+  (if (null digits) 0
+    (+ (* 10 (tel-cli--digits-value (cdr digits))) (max 0 (- (car digits) 48)))))
+(tel-declare tel-cli--digits-value ((digits (list nat))) nat
+  :termination-by (length digits))
+
+(tel-theorem digits-value-empty ()
+  :prop (equal (tel-cli--digits-value nil) 0)
+  :by (simp tel-cli--digits-value))
+
+(tel-theorem digits-value-one ()
+  :prop (equal (tel-cli--digits-value (list 49)) 1)
+  :by (decide))
+
+(defun tel-cli--natural-or-nil (options flag fallback)
+  "Return the number given for FLAG in OPTIONS, FALLBACK if absent, or nil."
+  (let ((entry (assoc flag options)))
+    (if entry
+        (let ((value (cdr entry)))
+          (if (tel-cli--positive-number-p value)
+              (tel-cli--digits-value (string-to-list value))
+            nil))
+      fallback)))
+(tel-declare tel-cli--natural-or-nil
+  ((options (list (cons string string))) (flag string) (fallback nat))
+  (or null nat))
+
+(tel-theorem natural-or-nil-absent ((flag string) (fallback nat))
+  :prop (equal (tel-cli--natural-or-nil nil flag fallback) fallback)
+  :by (simp tel-cli--natural-or-nil))
 
 (defun tel-cli--diff-test (args)
   "Run tel diff-test with ARGS."
   (pcase-let ((`(,options . ,files)
                (tel-cli--parse args '(("--count" . t) ("--seed" . t)))))
-    (let ((count (tel-cli--natural options "--count" 100))
+    (let ((count (or (tel-cli--natural-or-nil options "--count" 100)
+                     (signal 'tel-usage '("--count needs a positive number"))))
           (seed (or (cdr (assoc "--seed" options)) "tel")))
       (apply #'max (mapcar (lambda (f) (tel-diff-test-file f count seed)) files)))))
 
@@ -157,8 +183,11 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
   (pcase-let ((`(,options . ,files)
                (tel-cli--parse args '(("--jobs" . t) ("--max" . t) ("--only" . t)))))
     (when (cdr files) (signal 'tel-usage '("mutate takes one file")))
-    (tel-mutate-file (car files) (tel-cli--natural options "--jobs" 2)
-                     (tel-cli--natural options "--max" 12)
+    (tel-mutate-file (car files)
+                     (or (tel-cli--natural-or-nil options "--jobs" 2)
+                         (signal 'tel-usage '("--jobs needs a positive number")))
+                     (or (tel-cli--natural-or-nil options "--max" 12)
+                         (signal 'tel-usage '("--max needs a positive number")))
                      (when-let* ((only (cdr (assoc "--only" options)))) (intern only)))))
 
 (defun tel-cli--bench (args)
@@ -171,13 +200,17 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
            (mode (upcase (or (cdr (assoc "--mode" options)) "A")))
            (file (cdr (assoc "--report" options))))
       (unless (member mode '("A" "B")) (signal 'tel-usage '("--mode is A or B")))
-      (let* ((sample (tel-cli--natural options "--sample" 1))
+      (let* ((sample (or (tel-cli--natural-or-nil options "--sample" 1)
+                         (signal 'tel-usage '("--sample needs a positive number"))))
              (result
               (progn
                 (when (and (equal mode "B") (> sample 1))
                   (signal 'tel-usage '("--sample needs mode A")))
                 (tel-bench-run library (or (cdr (assoc "--modules" options)) library)
-                               mode (tel-cli--natural options "--jobs" 2) sample)))
+                               mode
+                               (or (tel-cli--natural-or-nil options "--jobs" 2)
+                                   (signal 'tel-usage '("--jobs needs a positive number")))
+                               sample)))
              (report (tel-bench-report result)))
         (princ report)
         (when file
