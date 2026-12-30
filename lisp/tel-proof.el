@@ -29,21 +29,43 @@
   (list (concat (make-string indent ?\s) text)
         (or (tel--find-pos form) tel--form-pos) nil nil hint))
 
-(defun tel--string-lines (string pos)
+(defun tel--string-lines-1 (lines offset pos source clear)
+  "Map LINES at OFFSET in SOURCE after POS, while CLEAR holds."
+  (if (null lines) nil
+    (let* ((line (car lines))
+           (line-chars (string-to-list line))
+           (here (+ pos 1 offset))
+           (prefix (take (length line-chars) (nthcdr offset source)))
+           (matched (and clear (equal prefix line-chars)))
+           (next (if matched (+ offset (length line-chars)) offset))
+           (next-clear
+            (if matched
+                (if (< next (length source))
+                    (equal (nth next source) 10)
+                  nil)
+              nil))
+           (next-offset (if next-clear (+ next 1) next)))
+      (cons (cons line (and matched here))
+            (tel--string-lines-1 (cdr lines) next-offset pos source next-clear)))))
+(tel-declare tel--string-lines-1
+  ((lines (list string)) (offset nat) (pos nat) (source (list nat)) (clear bool))
+  (list (cons string (or null nat)))
+  :termination-by (length lines))
+
+(tel-theorem string-lines-1-nil
+    ((offset nat) (pos nat) (source (list nat)) (clear bool))
+  :prop (null (tel--string-lines-1 nil offset pos source clear))
+  :by (simp tel--string-lines-1))
+
+(defun tel--string-lines (string pos source)
   "Split STRING, whose opening quote is at POS, into source lines.
-Return a list of (TEXT . POSITION).  The position is that of the first
-character of TEXT, or nil if escapes make it unclear."
-  (save-excursion
-    (goto-char (1+ pos))
-    (let ((lines (split-string string "\n")) (clear t))
-      (cl-loop for line in lines
-               for here = (point)
-               do (setq clear (and clear (looking-at-p (regexp-quote line))))
-               collect (cons line (and clear here))
-               do (when clear
-                    (forward-char (length line))
-                    (if (eq (char-after) ?\n) (forward-char 1)
-                      (setq clear nil)))))))
+SOURCE is the source text after POS as characters.  Return a list of
+(TEXT . POSITION).  The position is that of the first character of TEXT,
+or nil if escapes make it unclear."
+  (tel--string-lines-1 (split-string string "\n") 0 pos (string-to-list source) t))
+(tel-declare tel--string-lines
+  ((string string) (pos nat) (source string))
+  (list (cons string (or null nat))))
 
 (defun tel--dedent-width (text)
   "Return the number of leading blanks in TEXT."
@@ -169,7 +191,11 @@ AFTER is the symbol that comes before the string in the source."
                                    (length (symbol-name (bare-symbol after)))))
                      (forward-comment (point-max))
                      (point))))
-    (cl-loop for (text . pos) in (tel--dedent (tel--string-lines string quote-pos))
+    (cl-loop for (text . pos) in
+             (tel--dedent
+              (tel--string-lines string quote-pos
+                                 (buffer-substring-no-properties (1+ quote-pos)
+                                                                 (point-max))))
              collect (list (if (string-blank-p text) ""
                              (concat (make-string indent ?\s) text))
                            (or pos quote-pos) (and pos indent) nil nil))))

@@ -1044,7 +1044,10 @@ of items; their proofs, side conditions included, are replaced by sorry."
            (dolist (l (split-string text "\n")) (push (cons l origin) lines)))
          (raw (item)
            (pcase-dolist (`(,text . ,pos)
-                          (tel--string-lines (tel-item-text item) (tel-item-text-pos item)))
+                          (tel--string-lines
+                           (tel-item-text item) (tel-item-text-pos item)
+                           (buffer-substring-no-properties
+                            (1+ (tel-item-text-pos item)) (point-max))))
              (out (if (string-match-p "\\`\\s-*import\\s-" text) "" text)
                   (list item (or pos (tel-item-text-pos item)) (and pos 0)))))
          (sides (item)
