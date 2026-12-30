@@ -787,6 +787,11 @@ The facts of :using are about the arguments, so these are named first."
                     (string-search mark text)))))
   :by ((unfold tel--text-mentions-p) (grind)))
 
+(tel-theorem mentions-text-single ((mark string) (text string))
+  :prop (iff (tel--text-mentions-p (list mark) (list text))
+             (not (null (string-search mark text))))
+  :by ((unfold tel--text-mentions-p) (grind)))
+
 (tel-theorem mentions-text-text-cons
     ((marks (list string)) (text string) (texts (list string)))
   :prop (iff (tel--text-mentions-p marks (cons text texts))
