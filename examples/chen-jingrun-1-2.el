@@ -24,6 +24,7 @@
 (defun chen-least-factor (n)
   "Return the least divisor of N from 2 on, or N if there is none.
 Trial division stops at the square root."
+  (declare (ftype (function (natnum) natnum)))
   (named-let next ((d 2))
     (cond ((>= d n) n)
           ((> (* d d) n) n)
@@ -90,13 +91,16 @@ Trial division stops at the square root."
                  :then (= (chen-least-factor n) q))
   :by ((intro h a b c) (have s :from (chen-least-factor-spec n h)) (grind)))
 
-(defun chen-prime-p (p) (and (<= 2 p) (= (chen-least-factor p) p)))
+(defun chen-prime-p (p)
+  (declare (ftype (function (natnum) boolean)))
+  (and (<= 2 p) (= (chen-least-factor p) p)))
 (tel-declare chen-prime-p ((p nat)) bool)
 
 ;;;; Omega and lambda
 
 (defun chen-omega-count (n)
   "Return the number of prime factors of N, counted with multiplicity."
+  (declare (ftype (function (natnum) natnum)))
   (if (<= n 1)
       0
     (+ 1 (chen-omega-count (/ n (chen-least-factor n))))))
@@ -122,16 +126,19 @@ Trial division stops at the square root."
 
 (defun chen-almost-prime-p (m)
   "Return t if M is a product of one or two primes."
+  (declare (ftype (function (natnum) boolean)))
   (and (<= 2 m) (<= (chen-omega-count m) 2)))
 (tel-declare chen-almost-prime-p ((m nat)) bool)
 
 (defun chen-split-p (n p m)
   "Return t if N = P + M, P is prime and M has at most two prime factors."
+  (declare (ftype (function (natnum natnum natnum) boolean)))
   (and (= (+ p m) n) (chen-prime-p p) (chen-almost-prime-p m)))
 (tel-declare chen-split-p ((n nat) (p nat) (m nat)) bool)
 
 (defun chen-goldbach-p (n p q)
   "Return t if N = P + Q with P and Q both prime."
+  (declare (ftype (function (natnum natnum natnum) boolean)))
   (and (= (+ p q) n) (chen-prime-p p) (chen-prime-p q)))
 (tel-declare chen-goldbach-p ((n nat) (p nat) (q nat)) bool)
 
@@ -151,6 +158,7 @@ Trial division stops at the square root."
 
 (defun chen-has-split (n)
   "Return t if N is a 1+2 split."
+  (declare (ftype (function (natnum) boolean)))
   (named-let next ((p 2))
     (cond ((>= p n) nil)
           ((and (chen-prime-p p) (chen-almost-prime-p (- n p))) t)
@@ -160,6 +168,7 @@ Trial division stops at the square root."
 
 (defun chen-all-split (n)
   "Return t if every even number from 4 to N has a 1+2 split."
+  (declare (ftype (function (natnum) boolean)))
   (named-let next ((m 4))
     (cond ((> m n) t)
           ((and (= (% m 2) 0) (not (chen-has-split m))) nil)

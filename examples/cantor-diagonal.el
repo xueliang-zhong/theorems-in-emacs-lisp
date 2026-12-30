@@ -8,6 +8,7 @@
 
 (defun cantor-diagonal-bit (f n)
   "Return the negation of row N at column N of F."
+  (declare (ftype (function ((function (natnum) (function (natnum) boolean)) natnum) boolean)))
   (not (funcall (funcall f n) n)))
 (tel-declare cantor-diagonal-bit
   ((f (function (nat) (function (nat) bool))) (n nat))

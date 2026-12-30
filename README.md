@@ -49,6 +49,25 @@ under a condition, `tel` proves the condition or reports an error: `(- n 1)` on
 `nat` must not go below zero, a divisor must not be zero, and `(car xs)` needs a
 non-empty list. A precondition goes in `:requires`, and callers must meet it.
 
+### Emacs 30 function types
+
+The functions in `examples/` also carry Emacs 30's native `ftype`
+declarations, beside their `tel-declare`s:
+
+```elisp
+(defun power-of-two (n)
+  (declare (ftype (function (natnum) (integer 1 *))))
+  ...)
+```
+
+Emacs uses these declarations for `C-h f` and native compilation.  They
+can state ranges such as `(integer 1 *)` and `(integer 0 180)`
+(`natnum` is short for `(integer 0 *)`), return
+sets such as `(member -1 1)`, and non-zero arguments such as
+`(and integer (not (member 0)))`.  TEL does not read `ftype`; the proof
+and mutation machinery use `tel-declare` and `tel-theorem`, so an `ftype`
+is documentation and compiler metadata, not a proof obligation.
+
 ### Types
 
 | Type | Values |

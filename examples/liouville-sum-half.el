@@ -30,6 +30,7 @@
 (defun riemann-least-factor (n)
   "Return the least divisor of N from 2 on, or N if there is none.
 Trial division stops at the square root."
+  (declare (ftype (function (natnum) natnum)))
   (named-let next ((d 2))
     (cond ((>= d n) n)
           ((> (* d d) n) n)
@@ -96,13 +97,16 @@ Trial division stops at the square root."
                  :then (= (riemann-least-factor n) q))
   :by ((intro h a b c) (have s :from (riemann-least-factor-spec n h)) (grind)))
 
-(defun riemann-prime-p (p) (and (<= 2 p) (= (riemann-least-factor p) p)))
+(defun riemann-prime-p (p)
+  (declare (ftype (function (natnum) boolean)))
+  (and (<= 2 p) (= (riemann-least-factor p) p)))
 (tel-declare riemann-prime-p ((p nat)) bool)
 
 ;;;; Omega and lambda
 
 (defun riemann-omega-count (n)
   "Return the number of prime factors of N, counted with multiplicity."
+  (declare (ftype (function (natnum) natnum)))
   (if (<= n 1)
       0
     (+ 1 (riemann-omega-count (/ n (riemann-least-factor n))))))
@@ -173,6 +177,7 @@ Trial division stops at the square root."
 
 (defun riemann-liouville (n)
   "Return Liouville's function lambda(n) = (-1)^Omega(n)."
+  (declare (ftype (function (natnum) (member -1 1))))
   (if (= (% (riemann-omega-count n) 2) 0) 1 -1))
 
 (tel-declare riemann-liouville ((n nat)) int)
@@ -199,6 +204,7 @@ Trial division stops at the square root."
 
 (defun riemann-liouville-sum (n)
   "Return the sum of lambda(k) for 1 <= k <= N."
+  (declare (ftype (function (natnum) integer)))
   (if (= n 0)
       0
     (+ (riemann-liouville n) (riemann-liouville-sum (- n 1)))))
@@ -208,6 +214,7 @@ Trial division stops at the square root."
 
 (defun riemann-odd-sum (n)
   "Return the sum of lambda(k) over odd k with 1 <= k <= N."
+  (declare (ftype (function (natnum) integer)))
   (if (= n 0)
       0
     (if (= (% n 2) 1)
@@ -301,6 +308,7 @@ Trial division stops at the square root."
 
 (defun riemann-odd-count (n)
   "Return the number of odd positive integers at most N."
+  (declare (ftype (function (natnum) natnum)))
   (/ (+ n 1) 2))
 
 (tel-declare riemann-odd-count ((n nat)) nat)
@@ -364,6 +372,7 @@ Trial division stops at the square root."
 
 (defun riemann-odd-top-sum (n)
   "Return the sum of lambda(k) over odd k with floor(n/2) < k <= n."
+  (declare (ftype (function (natnum) integer)))
   (- (riemann-odd-sum n) (riemann-odd-sum (/ n 2))))
 
 (tel-declare riemann-odd-top-sum ((n nat)) int)
@@ -400,6 +409,7 @@ Trial division stops at the square root."
 
 (defun riemann-four-step-sum (n)
   "Return the four-step recurrence version of the Liouville sum."
+  (declare (ftype (function (natnum) integer)))
   (if (= n 0)
       0
     (+ (riemann-odd-top-sum n) (riemann-four-step-sum (/ n 4)))))

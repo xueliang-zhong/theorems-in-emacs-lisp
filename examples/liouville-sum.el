@@ -28,6 +28,7 @@
 (defun riemann-least-factor (n)
   "Return the least divisor of N from 2 on, or N if there is none.
 Trial division stops at the square root."
+  (declare (ftype (function (natnum) natnum)))
   (named-let next ((d 2))
     (cond ((>= d n) n)
           ((> (* d d) n) n)
@@ -92,6 +93,7 @@ Trial division stops at the square root."
 
 (defun riemann-omega-count (n)
   "Return the number of prime factors of N, counted with multiplicity."
+  (declare (ftype (function (natnum) natnum)))
   (if (<= n 1)
       0
     (+ 1 (riemann-omega-count (/ n (riemann-least-factor n))))))
@@ -102,6 +104,7 @@ Trial division stops at the square root."
 
 (defun riemann-liouville (n)
   "Return Liouville's function lambda(n) = (-1)^Omega(n)."
+  (declare (ftype (function (natnum) (member -1 1))))
   (if (= (% (riemann-omega-count n) 2) 0) 1 -1))
 
 (tel-declare riemann-liouville ((n nat)) int)
@@ -114,6 +117,7 @@ Trial division stops at the square root."
 
 (defun riemann-liouville-sum (n)
   "Return the sum of lambda(k) for 1 <= k <= N."
+  (declare (ftype (function (natnum) integer)))
   (if (= n 0)
       0
     (+ (riemann-liouville n) (riemann-liouville-sum (- n 1)))))

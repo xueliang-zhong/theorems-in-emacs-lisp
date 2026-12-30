@@ -6,6 +6,7 @@
 
 (defun my-sum-to (n)
   "Return the sum of the numbers from 0 to N."
+  (declare (ftype (function (natnum) natnum)))
   (if (= n 0) 0 (+ n (my-sum-to (- n 1)))))
 
 (tel-declare my-sum-to ((n nat)) nat
@@ -23,6 +24,7 @@
 
 (defun my-total (xs)
   "Return the sum of the list XS."
+  (declare (ftype (function (list) integer)))
   (if (null xs) 0 (+ (car xs) (my-total (cdr xs)))))
 
 (tel-declare my-total ((xs (list int))) int
@@ -39,12 +41,14 @@
 
 (defun my-half (a)
   "Return A divided by 2, rounded towards zero."
+  (declare (ftype (function (integer) integer)))
   (/ a 2))
 
 (tel-declare my-half ((a int)) int)
 
 (defun my-ratio (a b)
   "Return A divided by B, which must not be zero."
+  (declare (ftype (function (integer (and integer (not (member 0)))) integer)))
   (let ((q (/ a b)))
     (cond ((< q 0) (- q))
           (t q))))

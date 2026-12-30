@@ -25,6 +25,7 @@
 
 (defun queens-fits (col dist rest)
   "Check that COL at distance DIST from the rows of REST has no conflict."
+  (declare (ftype (function (natnum natnum list) boolean)))
   (if (null rest)
       t
     (and (not (= col (car rest)))
@@ -36,6 +37,7 @@
 
 (defun queens-safe (qs)
   "Check that no two queens in QS attack each other."
+  (declare (ftype (function (list) boolean)))
   (if (null qs)
       t
     (and (queens-fits (car qs) 1 (cdr qs))
@@ -45,6 +47,7 @@
 
 (defun queens-below (n qs)
   "Check that every column in QS is in [0, N)."
+  (declare (ftype (function (natnum list) boolean)))
   (if (null qs)
       t
     (and (< (car qs) n)
@@ -54,6 +57,7 @@
 
 (defun queens-solution-p (n qs)
   "Check that QS gives one queen per row on an N-by-N board, with no attacks."
+  (declare (ftype (function (natnum list) boolean)))
   (and (= (length qs) n)
        (queens-below n qs)
        (queens-safe qs)))

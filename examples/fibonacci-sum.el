@@ -7,6 +7,7 @@
 
 (defun fibonacci (n)
   "Return the Nth Fibonacci number."
+  (declare (ftype (function (natnum) natnum)))
   (cond ((= n 0) 0)
         ((= n 1) 1)
         (t (+ (fibonacci (- n 1)) (fibonacci (- n 2))))))
@@ -14,6 +15,7 @@
 
 (defun fibonacci-sum (n)
   "Return F(0) + F(1) + ... + F(N)."
+  (declare (ftype (function (natnum) natnum)))
   (if (= n 0)
       0
     (+ (fibonacci n) (fibonacci-sum (- n 1)))))
