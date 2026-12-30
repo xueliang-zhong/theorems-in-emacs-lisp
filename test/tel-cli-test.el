@@ -1,6 +1,7 @@
 ;;; tel-cli-test.el --- The command as a user runs it -*- lexical-binding: t; -*-
 
 (require 'tel-test-util)
+(require 'tel-cli)
 
 (defun tel-test-cli (text &rest args)
   "Run bin/tel with ARGS and a file that holds TEXT.
@@ -43,6 +44,12 @@ FILE: 0 of 0 theorems proved\n")))
   (let ((r (tel-test-cli "(defun f (n) n)\n(tel-declare f ((n nat)) nat :requires (< n 0))"
                          "diff-test")))
     (should (equal (car r) 1))))
+
+
+(ert-deftest tel-cli-natural-multi-digit ()
+  "A multi-digit option value is parsed in the right order."
+  (should (equal (tel-cli--natural-or-nil '(("--count" . "12")) "--count" 100) 12))
+  (should (equal (tel-cli--natural-or-nil '(("--count" . "123")) "--count" 100) 123)))
 
 ;;; tel-cli-test.el ends here
 
