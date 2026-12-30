@@ -131,6 +131,11 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
                (list 'ok (list (cons "--count" "12")) (list "a.el")))
   :by (decide))
 
+(tel-theorem parse-two-files ()
+  :prop (equal (tel-cli--parse (list "a.el" "b.el") nil)
+               (list 'ok nil (list "a.el" "b.el")))
+  :by (decide))
+
 (defmacro tel-cli--with-parsed (form options files &rest body)
   "Bind OPTIONS and FILES from FORM, or signal a usage error."
   (declare (indent 3))
