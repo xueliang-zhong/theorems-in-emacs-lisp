@@ -341,6 +341,10 @@ Return nil if FACT is not a property.  OP is the tactic that uses it;
   :prop (equal (tel--join-facts nil) "")
   :by (simp tel--join-facts))
 
+(tel-theorem join-facts-single ((fact string))
+  :prop (equal (tel--join-facts (list fact)) fact)
+  :by (simp tel--join-facts))
+
 (defun tel--fact-list (facts env &optional rewrite op)
   "Return the Lean text for the list FACTS in ENV; it is empty for none.
 If REWRITE, an entry (<- FACT) uses FACT from right to left.  OP is the
