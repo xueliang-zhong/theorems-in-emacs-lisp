@@ -26,6 +26,7 @@
 
 (defun tel--line-text (indent text)
   "Return TEXT indented by INDENT spaces."
+  (declare (ftype (function (natnum string) string)))
   (concat (make-string indent ?\s) text))
 (tel-declare tel--line-text ((indent nat) (text string)) string)
 
@@ -44,6 +45,7 @@
 
 (defun tel--string-lines-1 (lines offset pos source clear)
   "Map LINES at OFFSET in SOURCE after POS, while CLEAR holds."
+  (declare (ftype (function (list natnum natnum list boolean) list)))
   (if (null lines) nil
     (let* ((line (car lines))
            (line-chars (string-to-list line))
@@ -75,6 +77,7 @@
 SOURCE is the source text after POS as characters.  Return a list of
 (TEXT . POSITION).  The position is that of the first character of TEXT,
 or nil if escapes make it unclear."
+  (declare (ftype (function (string natnum string) list)))
   (tel--string-lines-1 (split-string string "\n") 0 pos (string-to-list source) t))
 (tel-declare tel--string-lines
   ((string string) (pos nat) (source string))
@@ -82,6 +85,7 @@ or nil if escapes make it unclear."
 
 (defun tel--dedent-width (text)
   "Return the number of leading blanks in TEXT."
+  (declare (ftype (function (string) natnum)))
   (- (length text) (length (string-trim-left text))))
 (tel-declare tel--dedent-width ((text string)) nat)
 
@@ -110,6 +114,7 @@ or nil if escapes make it unclear."
 
 (defun tel--dedent-common (lines)
   "Return the smallest indentation width of non-blank LINES, or nil."
+  (declare (ftype (function (list) (or null natnum))))
   (if (null lines) nil
     (let* ((text (car (car lines)))
            (rest (tel--dedent-common (cdr lines)))
@@ -123,6 +128,7 @@ or nil if escapes make it unclear."
 
 (defun tel--dedent-line (line common)
   "Remove up to COMMON spaces from LINE."
+  (declare (ftype (function (cons (or null natnum)) cons)))
   (let* ((text (car line))
          (pos (cdr line))
          (n (min (or common 0) (length text))))
@@ -133,6 +139,7 @@ or nil if escapes make it unclear."
 
 (defun tel--dedent-lines (lines common)
   "Remove up to COMMON spaces from each of LINES."
+  (declare (ftype (function (list (or null natnum)) list)))
   (if (null lines) nil
     (cons (tel--dedent-line (car lines) common)
           (tel--dedent-lines (cdr lines) common))))
@@ -143,6 +150,7 @@ or nil if escapes make it unclear."
 
 (defun tel--dedent (lines)
   "Remove the indentation that LINES share, not counting the first line."
+  (declare (ftype (function (list) list)))
   (if (null lines) nil
     (let* ((line (car lines))
            (first (tel--dedent-width (car line)))
@@ -198,6 +206,7 @@ or nil if escapes make it unclear."
 (defun tel--lean-lines (string after indent)
   "Return STRING, Lean tactics, as proof lines at INDENT.
 AFTER is the symbol that comes before the string in the source."
+  (declare (ftype (function (string symbol natnum) list)))
   (when (string-blank-p string) (tel--fail after "there is no Lean text here"))
   (let ((quote-pos (save-excursion
                      (goto-char (+ (symbol-with-pos-pos after)
@@ -222,6 +231,7 @@ AFTER is the symbol that comes before the string in the source."
   "Return (KIND LEAN-NAME . DATA) for the symbol FORM in ENV, or nil.
 KIND is hypothesis, variable, function, theorem or rule.  A rule of a
 relation is used as a theorem that takes the rule's variables."
+  (declare (ftype (function (t list) (or null cons))))
   (when-let* (((and form (symbolp form)))
               (symbol (bare-symbol form)))
     (if-let* ((local (cdr (assq symbol env))))
@@ -243,6 +253,7 @@ relation is used as a theorem that takes the rule's variables."
 
 (defun tel--unknown-fact-message (shown)
   "Return the error message for unknown fact text SHOWN."
+  (declare (ftype (function (string) string)))
   (format "%s is not a declared function, an earlier theorem or a hypothesis; \
 for a name in Lean write (lean \"...\")" shown))
 (tel-declare tel--unknown-fact-message ((shown string)) string)
@@ -254,6 +265,7 @@ for a name in Lean write (lean \"...\")" shown))
 (defun tel--fact-argument (arg type env)
   "Translate ARG, given to a theorem that wants TYPE there, in ENV.
 TYPE is nil if it is not known."
+  (declare (ftype (function (t t list) string)))
   (cond
    ((eq arg '_) "_")
    ((eq type 'prop) (tel--at (tel--prop arg env) 1024))
@@ -270,6 +282,7 @@ TYPE is nil if it is not known."
 A fact is a name, a theorem or hypothesis applied to arguments, a call of
 a declared function, which stands for the definition at that call, or raw
 Lean.  If NESTED, the text can be used as an argument."
+  (declare (ftype (function (t list &optional boolean) string)))
   (cl-flet ((wrap (text) (if nested (format "(%s)" text) text)))
     (pcase form
       ((pred symbolp)
@@ -349,6 +362,7 @@ In grind and simp, the name of the operation stands for these.")
 (defun tel--bundle-facts (fact op)
   "Return Lean text for what is known of the operation FACT, or nil.
 OP is the tactic that uses it."
+  (declare (ftype (function (t symbol) (or null string))))
   (when-let* ((bundle (and (symbolp fact) fact
                            (not (memq (bare-symbol fact) tel--file-functions))
                            (assq (bare-symbol fact) tel--fact-bundles))))
@@ -362,6 +376,7 @@ OP is the tactic that uses it."
   "Return Lean text for all that Lean knows of the property FACT.
 Return nil if FACT is not a property.  OP is the tactic that uses it;
 `grind-more' stands for grind with everything there is."
+  (declare (ftype (function (t symbol) (or null string))))
   (if-let* ((text (tel--bundle-facts fact op))) text
   (when-let* ((property (and (symbolp fact) (tel--property fact))))
     (string-join
@@ -378,6 +393,7 @@ Return nil if FACT is not a property.  OP is the tactic that uses it;
 
 (defun tel--join-facts (facts)
   "Return the Lean fact names FACTS joined for a tactic."
+  (declare (ftype (function (list) string)))
   (string-join facts ", "))
 (tel-declare tel--join-facts ((facts (list string))) string)
 
@@ -401,6 +417,7 @@ Return nil if FACT is not a property.  OP is the tactic that uses it;
   "Return the Lean text for the list FACTS in ENV; it is empty for none.
 If REWRITE, an entry (<- FACT) uses FACT from right to left.  OP is the
 tactic if it can use a list property as a fact."
+  (declare (ftype (function (list list &optional boolean (or null symbol)) string)))
   (if (null facts) ""
     (format " [%s]"
             (mapconcat
@@ -434,17 +451,20 @@ tactic if it can use a list property as a fact."
 
 (defun tel--proof (form env where)
   "Return proof lines for the proof FORM in ENV; blame WHERE if it is empty."
+  (declare (ftype (function (t list t) list)))
   (tel--tactics (tel--tactic-list form where) env 2))
 
 (defun tel--tactic-list (form where)
   "Return FORM, one tactic or a list of them, as a list.
 Blame WHERE if there is none."
+  (declare (ftype (function (t t) list)))
   (unless (and (consp form) (proper-list-p form))
     (tel--fail where "expected a tactic such as (omega), or a list of them"))
   (if (consp (car form)) form (list form)))
 
 (defun tel--tactics (forms env indent)
   "Return proof lines at INDENT for the tactics FORMS, starting in ENV."
+  (declare (ftype (function (list list natnum) list)))
   (let ((tel--sides nil) (tel--context nil) (tel--in-statement t))
     (cl-loop for form in forms
              append (pcase-let ((`(,lines . ,after) (tel--tactic form env indent)))
@@ -454,6 +474,7 @@ Blame WHERE if there is none."
 (defun tel--introduce (form type env)
   "Bind the name in FORM as a TYPE in ENV.
 Return (ENV . LEAN-NAME).  An underscore binds nothing."
+  (declare (ftype (function (t t list) cons)))
   (if (and (symbolp form) form (eq (bare-symbol form) '_)) (cons env "_")
     (let* ((symbol (tel--check-local form))
            (name (tel--fresh symbol env)))
@@ -462,6 +483,7 @@ Return (ENV . LEAN-NAME).  An underscore binds nothing."
 (defun tel--statement-variables (statement)
   "Return an alist of (SYMBOL . TYPE) for the variables that STATEMENT binds.
 A name bound with two different types is left out."
+  (declare (ftype (function (t) list)))
   (let (found)
     (cl-labels ((walk (x)
                   (when (consp x)
@@ -484,6 +506,7 @@ A name bound with two different types is left out."
   "Return (NAME . TYPE) for FORM, which is NAME or (NAME TYPE).
 A plain name takes the type of the variable of that name in the theorem's
 statement; otherwise it stands for a hypothesis."
+  (declare (ftype (function (t) cons)))
   (pcase form
     (`(,name ,type) (cons name (tel--parse-type type t)))
     (_ (cons form (or (and form (symbolp form)
@@ -493,6 +516,7 @@ statement; otherwise it stands for a hypothesis."
 
 (defun tel--introduce-all (forms env)
   "Bind the names in FORMS in ENV; return (ENV . LEAN-NAMES)."
+  (declare (ftype (function (list list) cons)))
   (let (names)
     (dolist (f forms)
       (pcase-let* ((`(,name . ,type) (tel--typed-name f))
@@ -510,6 +534,7 @@ statement; otherwise it stands for a hypothesis."
   "Bind the names in the pattern FORM in ENV; return (ENV . LEAN-TEXT).
 A pattern is a name, a typed name (NAME TYPE), or a list of patterns for
 the parts of a value."
+  (declare (ftype (function (t list) cons)))
   (if (or (not (consp form))
           (and (eql (proper-list-p form) 2) (symbolp (car form))
                (ignore-errors (tel--parse-type (cadr form) t))))
@@ -524,6 +549,7 @@ the parts of a value."
 (defun tel--split-options (args allowed)
   "Return (POSITIONAL . OPTIONS) for the tactic arguments ARGS.
 OPTIONS is as for `tel--options'; it can only use the keys ALLOWED."
+  (declare (ftype (function (list list) cons)))
   (let ((positional (cl-loop while (and args (not (and (symbolp (car args)) (car args)
                                                        (keywordp (bare-symbol (car args))))))
                              collect (pop args))))
@@ -531,6 +557,7 @@ OPTIONS is as for `tel--options'; it can only use the keys ALLOWED."
 
 (defun tel--location (options env)
   "Return the Lean text for :at in OPTIONS, which names hypotheses in ENV."
+  (declare (ftype (function (list list) string)))
   (pcase (cdr (assq :at options))
     ('nil "")
     (`(,key . ,where)
@@ -546,6 +573,7 @@ OPTIONS is as for `tel--options'; it can only use the keys ALLOWED."
 
 (defun tel--simp-hint (facts)
   "Return advice about FACTS, a list, in case simp runs out of time."
+  (declare (ftype (function (list) (or null string))))
   (when-let* ((f (cl-find-if (lambda (f)
                                (when-let* (((symbolp f))
                                            (fn (cdr (assq (bare-symbol f) tel--functions))))
@@ -558,6 +586,7 @@ as in (simp (%s ...)), or use grind" (tel--show f) (tel--show f))))
   "Translate the case FORM for a value of TYPE at INDENT.
 ENV no longer holds that value.  TYPE is nil for a hypothesis.
 INDUCTION permits an induction hypothesis after the fields."
+  (declare (ftype (function (t t list natnum boolean) cons)))
   (unless (and (consp form) (proper-list-p form) (cdr form))
     (tel--fail form "a case needs a constructor and a tactic: %s" (tel--show form)))
   (let* ((head (car form))
@@ -592,6 +621,7 @@ INDUCTION permits an induction hypothesis after the fields."
 (defun tel--cases-on-term (form env indent)
   "Translate (cases TERM [:as NAME] CASE...) in ENV at INDENT.
 NAME is the equation between TERM and the constructor of each case."
+  (declare (ftype (function (t list natnum) cons)))
   (pcase-let* ((`(,_ ,term . ,rest) form)
                (type (tel--infer term env))
                (name (and (symbolp (car rest)) (car rest)
@@ -611,6 +641,7 @@ NAME is the equation between TERM and the constructor of each case."
 (defun tel--branches (form cases env indent)
   "Return lines for CASES of FORM, each (NAMES TACTIC...), one per goal.
 NAMES is a name or a list of names for what the goal has gained."
+  (declare (ftype (function (t list list natnum) list)))
   (cl-loop for c in cases
            append (progn
                     (unless (and (consp c) (proper-list-p c) (cdr c))
@@ -625,6 +656,7 @@ NAMES is a name or a list of names for what the goal has gained."
 
 (defun tel--by-cases-on-prop (form env indent)
   "Translate (by-cases NAME PROP (t TACTIC...) (nil TACTIC...))."
+  (declare (ftype (function (t list natnum) cons)))
   (pcase form
     (`(,_ ,name ,prop . ,(and cases (or `((t . ,_) (nil . ,_)) `((nil . ,_) (t . ,_)))))
      (pcase-let ((`(,inner . ,lean) (tel--introduce name 'proof env))
@@ -643,6 +675,7 @@ NAMES is a name or a list of names for what the goal has gained."
 A case is (RULE TACTIC...) or ((RULE NAME...) TACTIC...).  The names are
 those of the rule's variables, then of its premises; with INDUCTION, an
 induction hypothesis follows each premise about RELATION."
+  (declare (ftype (function (t t list natnum boolean) cons)))
   (let* ((head (car-safe form))
          (symbol (if (consp head) (car head) head))
          (rule (and (symbolp symbol) symbol
@@ -662,6 +695,7 @@ induction hypothesis follows each premise about RELATION."
 
 (defun tel--case-relation (case)
   "Return the relation whose rule CASE names, or nil."
+  (declare (ftype (function (t) t)))
   (let ((symbol (if (consp (car-safe case)) (caar case) (car-safe case))))
     (and (symbolp symbol) symbol
          (cl-loop for (_ . r) in tel--relations
@@ -669,6 +703,7 @@ induction hypothesis follows each premise about RELATION."
 
 (defun tel--by-cases (form env indent)
   "Translate the induction or cases FORM in ENV at INDENT."
+  (declare (ftype (function (t list natnum) cons)))
   (pcase-let* ((`(,op ,target . ,rest) form)
                (induction (eq op 'induction))
                (`(,kind ,name) (seq-take (tel--lookup-fact target env) 2))
@@ -710,6 +745,7 @@ induction hypothesis follows each premise about RELATION."
   "Translate the have FORM in ENV at INDENT.
 Besides (have [NAME] PROP :by PROOF) and (have [NAME] :from FACT),
 \(have (NAME (VAR TYPE)...) PROP :by PROOF) makes a local theorem."
+  (declare (ftype (function (t list natnum) cons)))
   (pcase-let* ((`(,args . ,options) (tel--split-options (cdr form) '(:by :from)))
                (by (cdr (assq :by options)))
                (from (cddr (assq :from options)))
@@ -768,6 +804,7 @@ Besides (have [NAME] PROP :by PROOF) and (have [NAME] :from FACT),
 (defun tel--fun-induction-lines (form op name fn args cases env indent)
   "Return proof lines for OP of the function NAME, whose struct is FN.
 ARGS are the call arguments, CASES its branches, at INDENT in ENV."
+  (declare (ftype (function (t symbol string t list list list natnum) list)))
   (let ((text (string-join
                (cons (if (eq op 'fun-cases) "fun_cases" "fun_induction")
                      (cons name (cl-loop for a in args for (_ . type) in (tel-function-args fn)
@@ -796,6 +833,7 @@ ARGS are the call arguments, CASES its branches, at INDENT in ENV."
 It proves the invariant by functional induction on all arguments as variables
 of the theorem, then applies it to the actual initial arguments ARG, which
 are not generalized away."
+  (declare (ftype (function (t list natnum) cons)))
   (pcase form
     (`(,_ ,(and call (pred consp)) :invariant (lambda ,params ,body) . ,cases)
      (pcase-let* ((`(,f . ,args) call)
@@ -856,6 +894,7 @@ are not generalized away."
   "Translate (mutual-induction F) in ENV at INDENT.
 The statement of the theorem must be (and (forall ARGS P)...), with one
 part for each function that F is mutually recursive with, itself included."
+  (declare (ftype (function (t list natnum) cons)))
   (let* ((f (nth 1 form))
          (fn (cdr (assq (and (symbolp f) f (bare-symbol f)) tel--functions)))
          (group (and fn (tel-function-group fn)))
@@ -888,6 +927,7 @@ part for each function that F is mutually recursive with, itself included."
 (defun tel--tactic (form env indent)
   "Translate the tactic FORM in ENV at INDENT.
 Return (LINES . ENV), with ENV as it is for the next tactic."
+  (declare (ftype (function (t list natnum) cons)))
   (unless (and (consp form) (proper-list-p form) (symbolp (car form)) (car form))
     (tel--fail form "not a tactic: %s" (tel--show form)))
   (cl-flet ((one (text &optional hint)

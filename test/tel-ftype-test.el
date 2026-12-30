@@ -39,6 +39,16 @@
             (should (eq (car-safe (car body)) 'declare))
             (should (eq (car-safe (nth 1 (car body))) 'ftype))))))))
 
+(ert-deftest tel-proof-has-emacs-function-types ()
+  "Every function in lisp/tel-proof.el has an Emacs 30 ftype declaration."
+  (dolist (form (tel-test-example-forms
+                 (expand-file-name "lisp/tel-proof.el" tel-root)))
+    (when (memq (car-safe form) '(defun cl-defun))
+      (let ((body (nthcdr 3 form)))
+        (when (stringp (car body)) (pop body))
+        (should (eq (car-safe (car body)) 'declare))
+        (should (eq (car-safe (nth 1 (car body))) 'ftype))))))
+
 (ert-deftest tel-examples-use-strong-emacs-function-types ()
   "The examples show ranges, return sets and non-zero arguments."
   (should (equal (tel-test-ftype
