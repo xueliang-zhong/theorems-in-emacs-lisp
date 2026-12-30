@@ -45,3 +45,23 @@ FILE: 0 of 0 theorems proved\n")))
     (should (equal (car r) 1))))
 
 ;;; tel-cli-test.el ends here
+
+(ert-deftest tel-cli-lean-escapes ()
+  "`check --lean-escapes` reports raw Lean uses with their places."
+  (let ((out (cdr (tel-test-cli
+                   "(tel-lean \"def foo := 1\")
+(tel-theorem a ((n nat)) :prop (= n n) :by (exact (lean \"rfl\")))
+(tel-theorem b ((n nat)) :prop (= n n) :by-lean \"rfl\")
+" "check" "--lean-escapes"))))
+    (should (string-match-p "FILE:1:1: note: tel-lean: raw Lean escape" out))
+    (should (string-match-p "FILE:2:5[0-9]: note: lean: raw Lean escape" out))
+    (should (string-match-p "FILE:3:4[0-9]: note: by-lean: raw Lean escape" out))
+    (should (string-match-p "FILE: 3 raw Lean escapes" out)))
+  (let* ((r (tel-test-cli "(tel-theorem a () :prop t :by-lean \"trivial\")"
+                          "check" "--lean-escapes" "--json"))
+         (json (json-parse-string (cdr r) :object-type 'alist))
+         (file (aref (alist-get 'files json) 0))
+         (escapes (alist-get 'lean-escapes file)))
+    (should (equal (car r) 0))
+    (should (= (length escapes) 1))
+    (should (equal (alist-get 'kind (aref escapes 0)) "by-lean"))))

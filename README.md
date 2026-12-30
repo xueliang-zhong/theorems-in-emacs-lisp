@@ -27,6 +27,7 @@ with one command. The tool is `tel`, and TEL is the project's abbreviation.
     bin/tel mutate FILE.el         # break the code on purpose; list what no theorem notices
 
     bin/tel check --statements-from REV FILE.el
+    bin/tel check --lean-escapes FILE.el   # count raw Lean uses per file
 
 The last form also lists every statement that differs from the Git revision
 REV, so that a person can see when a theorem was changed instead of proved.

@@ -437,6 +437,64 @@ that was added, changed or removed."
 
 ;;;; Output
 
+(defun tel--lean-escapes-in (form)
+  "Return (POS . KIND) for each raw Lean escape in FORM.
+KIND is `lean' for (lean \"...\"), `by-lean' for a `:by-lean' string,
+and `tel-lean' for a top-level tel-lean form."
+  (let (found)
+    (cl-labels
+        ((name (x) (and (or (symbolp x) (symbol-with-pos-p x)) (bare-symbol x)))
+         (walk (x)
+           (cond
+            ((consp x)
+             (let ((head-name (name (car x))))
+               (unless (memq head-name '(quote function))
+                 (cond
+                  ((and (eq head-name 'lean) (consp (cdr x)) (stringp (cadr x)))
+                   (push (cons (or (tel--find-pos x) tel--form-pos) 'lean) found))
+                  ((eq head-name 'tel-lean)
+                   (push (cons (or (tel--find-pos x) tel--form-pos) 'tel-lean) found))
+                  (t
+                   (let ((tail x))
+                     (while (consp tail)
+                       (when (and (eq (name (car tail)) :by-lean)
+                                  (consp (cdr tail)) (stringp (cadr tail)))
+                         (push (cons (or (tel--find-pos (car tail))
+                                         (tel--find-pos (cadr tail))
+                                         tel--form-pos)
+                                     'by-lean)
+                               found))
+                       (walk (car tail))
+                       (setq tail (cdr tail)))))))))
+            ((vectorp x) (mapc #'walk x)))))
+      (walk form))
+    found))
+
+(defun tel-lean-escapes (program)
+  "Return (LINE COLUMN KIND) for each raw Lean escape in PROGRAM."
+  (let (forms)
+    (with-current-buffer (tel-program-buffer program)
+      (save-excursion
+        (goto-char (point-min))
+        (setq forms (tel--read-forms))))
+    (let (out)
+      (dolist (entry (tel--lean-escapes-in (cons 'progn (mapcar #'cdr forms))))
+        (pcase-let ((`(,line . ,column) (tel--line-col program (car entry))))
+          (push (list line column (cdr entry)) out)))
+      (sort out (lambda (a b)
+                   (or (< (nth 0 a) (nth 0 b))
+                       (and (= (nth 0 a) (nth 0 b)) (<= (nth 1 a) (nth 1 b)))))))))
+
+(defun tel-print-lean-escapes (result escapes)
+  "Print the raw Lean ESCAPES of the file in RESULT."
+  (dolist (e escapes)
+    (princ (format "%s:%d:%d: note: %s: raw Lean escape\n"
+                   (plist-get result :file) (nth 0 e) (nth 1 e) (nth 2 e))))
+  (princ (format "%s: %d raw Lean escape%s\n"
+                 (plist-get result :file) (length escapes)
+                 (if (= (length escapes) 1) "" "s")))
+  nil)
+
 (defun tel-print-result (result)
   "Print RESULT in compiler format."
   (dolist (d (append (plist-get result :diagnostics) (plist-get result :changes)))

@@ -19,9 +19,10 @@
 (defconst tel-cli-usage "\
 Usage: tel COMMAND [ARGS]
 
-  tel check [--json] [--statements-from REV] FILE...
+  tel check [--json] [--statements-from REV] [--lean-escapes] FILE...
                                Translate and check every theorem; with REV,
-                               list statements that differ from that Git revision
+                               list statements that differ from that Git revision;
+                               with --lean-escapes count raw Lean uses
   tel emit FILE                Print the generated Lean
   tel diff-test [--count N] [--seed SEED] FILE...
                                Compare Elisp and Lean on generated inputs
@@ -59,19 +60,36 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
 
 (defun tel-cli--check (args)
   "Run tel check with ARGS."
-  (pcase-let* ((`(,options . ,files) (tel-cli--parse args '(("--json") ("--statements-from" . t))))
+  (pcase-let* ((`(,options . ,files)
+                (tel-cli--parse args '(("--json") ("--lean-escapes")
+                                      ("--statements-from" . t))))
                (revision (cdr (assoc "--statements-from" options)))
-               (results
+               (entries
                 (mapcar (lambda (file)
                           (let* ((program (tel-read-file file))
                                  (result (tel-check-program program)))
+                            (when (assoc "--lean-escapes" options)
+                              (let ((escapes (tel-lean-escapes program)))
+                                (plist-put result :lean-escapes
+                                           (vconcat (mapcar (lambda (e)
+                                                              (list :line (nth 0 e)
+                                                                    :column (nth 1 e)
+                                                                    :kind (symbol-name (nth 2 e))))
+                                                            escapes)))))
                             (if revision
                                 (tel-add-statement-changes result program revision)
                               result)))
-                        files)))
+                        files))
+               (results (mapcar (lambda (result) result) entries)))
     (if (assoc "--json" options)
         (princ (concat (tel-json results) "\n"))
-      (mapc #'tel-print-result results))
+      (mapcar #'tel-print-result results))
+    (when (assoc "--lean-escapes" options)
+      (cl-mapc (lambda (result file)
+                 (let ((program (tel-read-file file)))
+                   (unless (assoc "--json" options)
+                     (tel-print-lean-escapes result (tel-lean-escapes program)))))
+               results files))
     (apply #'max (mapcar (lambda (r) (plist-get r :exit)) results))))
 
 (defun tel-cli--emit (args)

@@ -22,6 +22,7 @@ bin/tel emit FILE.el            # the Lean that tel makes, to see what a form me
 bin/tel diff-test FILE.el       # run each declared function in Emacs and in Lean, and compare
 bin/tel mutate FILE.el          # change the code a little; list what no theorem notices
 bin/tel check --statements-from REV FILE.el   # list statements changed since a Git revision
+bin/tel check --lean-escapes FILE.el          # list raw Lean escape uses and counts
 ```
 
 1. Write the `defun`, then its `tel-declare`. Check: an error here is about the
