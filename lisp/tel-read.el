@@ -770,12 +770,22 @@ The facts of :using are about the arguments, so these are named first."
                  :then (string-prefix-p "by\n" (tel--side-proof-of using parameters)))
   :by ((intro h) (unfold tel--side-proof-of) (simp h)))
 
-(defun tel--item-texts (item)
-  "Return the pieces of Lean text that ITEM produces."
-  (append (list (or (tel-item-head item) ""))
-          (and (eq (tel-item-kind item) 'theorem) (mapcar #'car (tel-item-proof item)))
-          (and (eq (tel-item-kind item) 'declare) (mapcar #'car (tel-item-termination item)))
-          (and (eq (tel-item-kind item) 'declare) (tel-item-using item))))
+(defun tel--item-texts (head is-theorem is-declare proof termination using)
+  "Return the pieces of Lean text that an item produces.
+HEAD is its head; IS-THEOREM and IS-DECLARE say its kind; PROOF,
+TERMINATION and USING are its line texts and facts."
+  (append (list (or head ""))
+          (if is-theorem proof nil)
+          (if is-declare termination nil)
+          (if is-declare using nil)))
+(tel-declare tel--item-texts
+  ((head (or null string)) (is-theorem bool) (is-declare bool)
+   (proof (list string)) (termination (list string)) (using (list string)))
+  (list string))
+
+(tel-theorem item-texts-empty ()
+  :prop (equal (tel--item-texts nil nil nil nil nil nil) (list ""))
+  :by (simp tel--item-texts))
 
 (defun tel--text-mentions-p (marks texts)
   "Return non-nil when one of MARKS occurs in one of TEXTS."
@@ -846,7 +856,15 @@ The facts of :using are about the arguments, so these are named first."
     (cl-loop for (module . marks) in '(("Tel.Lisp" "Tel.Lisp.") ("Tel.Arith" "Tel.Arith." "Int.fmod")
                                           ("Tel.Str" "Tel.Str." "isPrefixOf" "isSuffixOf") ("Tel.Match" "Tel.Match."))
              when (cl-some (lambda (item)
-                             (tel--text-mentions-p marks (tel--item-texts item)))
+                             (tel--text-mentions-p
+                              marks
+                              (tel--item-texts
+                               (tel-item-head item)
+                               (eq (tel-item-kind item) 'theorem)
+                               (eq (tel-item-kind item) 'declare)
+                               (mapcar (lambda (l) (car l)) (tel-item-proof item))
+                               (mapcar (lambda (l) (car l)) (tel-item-termination item))
+                               (tel-item-using item))))
                            (tel-program-items program))
              collect (concat "import " module))
     (cl-loop for item in (tel-program-items program)
