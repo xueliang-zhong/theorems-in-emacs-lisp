@@ -728,9 +728,14 @@ FORMS are all forms of the file."
 ;; is known.  MESSAGE replaces Lean's own error message, and HINT is
 ;; added if Lean gives up for lack of time.
 
-(defun tel-side-name (item n)
-  "Return the Elisp-level name of side condition N of ITEM."
-  (format "tel-side:%s:%d" (tel-item-name item) n))
+(defun tel-side-name (name n)
+  "Return the Elisp-level name of side condition N of function NAME."
+  (format "tel-side:%s:%d" name n))
+(tel-declare tel-side-name ((name string) (n nat)) string)
+
+(tel-theorem side-name-example ()
+  :prop (equal (tel-side-name "f" 2) "tel-side:f:2")
+  :by (decide))
 
 (defconst tel--side-proof
   "by\n  intros\n  first | omega | grind [List.length_eq_zero_iff] | (simp_all; done)"
@@ -993,7 +998,7 @@ of items; their proofs, side conditions included, are replaced by sorry."
                   (list item (or pos (tel-item-text-pos item)) (and pos 0)))))
          (sides (item)
            (cl-loop for side in (tel-item-sides item) for n from 1 do
-                    (out (format "theorem «%s» : %s := %s" (tel-side-name item n)
+                    (out (format "theorem «%s» : %s := %s" (tel-side-name (symbol-name (tel-item-name item)) n)
                                  (tel-side-statement side)
                                  (if (omit-p item) "by sorry" (tel--side-proof-of item)))
                          (list item (tel-side-pos side) nil
