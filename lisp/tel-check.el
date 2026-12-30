@@ -168,9 +168,10 @@ POS is a buffer position or (LINE . COLUMN)."
            (or (nth 3 origin)
                (let ((text (tel--without-namespace
                             (string-trim
-                            ;; The goal says more than grind's own account.
-                            (car (split-string (plist-get message :data)
-                                               "^ *\\[grind\\] Goal diagnostics"))))))
+                             ;; The goal says more than grind's own account.
+                             (car (split-string (plist-get message :data)
+                                                "^ *\\[grind\\] Goal diagnostics")))
+                            tel-namespace)))
                  (cond
                   ((and (stringp (nth 4 origin))
                         (string-match-p "maximum \\(?:number of heartbeats\\|recursion depth\\)"
@@ -205,12 +206,19 @@ Return an alist of (NAME PROBLEM AXIOMS)."
         (signal 'tel-tool-error
                 (list (format "verification failed: %s" (string-trim (concat err out))))))
       (cl-loop for name in names for r in reports
-               collect (list name (tel--without-namespace (plist-get r :problem))
-                             (mapcar #'tel--without-namespace (plist-get r :axioms)))))))
+               collect (list name (tel--without-namespace (plist-get r :problem) tel-namespace)
+                             (mapcar (lambda (a) (tel--without-namespace a tel-namespace))
+                                     (plist-get r :axioms)))))))
 
-(defun tel--without-namespace (text)
-  "Return the Lean TEXT with the names of the file as the user knows them."
-  (and text (string-replace (concat tel-namespace ".") "" text)))
+(defun tel--without-namespace (text namespace)
+  "Return the Lean TEXT with the NAMESPACE prefix removed."
+  (and text (string-replace (concat namespace ".") "" text)))
+(tel-declare tel--without-namespace
+  ((text (or null string)) (namespace string)) (or null string))
+
+(tel-theorem without-namespace-nil ((namespace string))
+  :prop (null (tel--without-namespace nil namespace))
+  :by (simp tel--without-namespace))
 
 (defun tel--plain-lean-name (name)
   "Return the Lean name for the Elisp NAME without French quotes."
