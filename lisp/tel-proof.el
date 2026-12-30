@@ -24,10 +24,19 @@
 ;; A proof line is (TEXT POS EXACT MESSAGE HINT): text with indentation,
 ;; followed by the end of an origin as in tel-read.el.
 
-(defun tel--line (form indent text &optional hint)
+(defun tel--line-text (indent text)
+  "Return TEXT indented by INDENT spaces."
+  (concat (make-string indent ?\s) text))
+(tel-declare tel--line-text ((indent nat) (text string)) string)
+
+(tel-theorem line-text-zero ()
+  :prop (equal (tel--line-text 0 "x") "x")
+  :by (simp tel--line-text))
+
+(defmacro tel--line (form indent text &optional hint)
   "Return a proof line with TEXT at INDENT that comes from FORM."
-  (list (concat (make-string indent ?\s) text)
-        (or (tel--find-pos form) tel--form-pos) nil nil hint))
+  `(list (tel--line-text ,indent ,text)
+         (or (tel--find-pos ,form) tel--form-pos) nil nil ,hint))
 
 (defun tel--string-lines-1 (lines offset pos source clear)
   "Map LINES at OFFSET in SOURCE after POS, while CLEAR holds."
