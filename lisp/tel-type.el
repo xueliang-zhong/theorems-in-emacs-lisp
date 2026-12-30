@@ -466,5 +466,41 @@ Mismatches are left to the type check."
   "Return TYPE as the user writes it."
   (if type (format "%s" type) "unknown"))
 
+
+(tel-theorem elem-list ((e (or null tel-ty)))
+  :prop (equal (tel--elem (list 'list e)) e)
+  :by (unfold tel--elem))
+
+(tel-theorem elem-nonlist ((type (or null tel-ty)))
+  :prop (implies (not (tel--list-type-p type))
+                 (equal (tel--elem type) nil))
+  :by ((intro h) (unfold tel--elem)
+       (split) (all-goals (simp-all tel--list-type-p h))))
+
+(tel-theorem known-type-list ((e (or null tel-ty)))
+  :prop (iff (tel--known-type (list 'list e)) (tel--known-type e))
+  :by ((simp tel--known-type)))
+
+(tel-theorem known-type-cons ((a (or null tel-ty)) (b (or null tel-ty)))
+  :prop (iff (tel--known-type (list 'cons a b))
+             (and (tel--known-type a) (tel--known-type b)))
+  :by ((simp tel--known-type)))
+
+(tel-theorem known-type-option ((e (or null tel-ty)))
+  :prop (iff (tel--known-type (list 'or 'null e)) (tel--known-type e))
+  :by ((simp tel--known-type)))
+
+(tel-theorem known-type-function ((args (list (or null tel-ty)))
+                                 (result (or null tel-ty)))
+  :prop (iff (tel--known-type (list 'function args result))
+             (and (tel--known-types args) (tel--known-type result)))
+  :by ((simp tel--known-type)))
+
+(tel-theorem known-types-cons ((x (or null tel-ty))
+                              (rest (list (or null tel-ty))))
+  :prop (iff (tel--known-types (cons x rest))
+             (and (tel--known-type x) (tel--known-types rest)))
+  :by ((simp tel--known-types)))
+
 (provide 'tel-type)
 ;;; tel-type.el ends here
