@@ -101,12 +101,75 @@ SAMPLE greater than 1, only every SAMPLE-th theorem is checked."
        (intro h) (unfold tel-bench--selection-label) (split)
        (all-goals (simp-all h))))
 
-(defun tel-bench--categories (failures)
-  "Return an alist of (CATEGORY . COUNT) for FAILURES, largest first."
-  (let (counts)
-    (dolist (f failures)
-      (cl-incf (alist-get (plist-get f :category) counts 0 nil #'equal)))
-    (sort counts (lambda (a b) (> (cdr a) (cdr b))))))
+(defun tel-bench--count-category (category counts)
+  "Increment CATEGORY in COUNTS."
+  (if (null counts)
+      (list (cons category 1))
+    (if (equal (car (car counts)) category)
+        (cons (cons category (1+ (cdr (car counts)))) (cdr counts))
+      (cons (car counts) (tel-bench--count-category category (cdr counts))))))
+(tel-declare tel-bench--count-category
+  ((category string) (counts (list (cons string nat))))
+  (list (cons string nat))
+  :termination-by (length counts))
+
+(defun tel-bench--count-categories (categories counts)
+  "Add each of CATEGORIES to COUNTS."
+  (if (null categories) counts
+    (tel-bench--count-categories (cdr categories)
+                                 (tel-bench--count-category (car categories) counts))))
+(tel-declare tel-bench--count-categories
+  ((categories (list string)) (counts (list (cons string nat))))
+  (list (cons string nat))
+  :termination-by (length categories))
+
+(defun tel-bench--insert-count (entry counts)
+  "Insert ENTRY into COUNTS, largest count first."
+  (if (null counts) (list entry)
+    (if (> (cdr entry) (cdr (car counts)))
+        (cons entry counts)
+      (cons (car counts) (tel-bench--insert-count entry (cdr counts))))))
+(tel-declare tel-bench--insert-count
+  ((entry (cons string nat)) (counts (list (cons string nat))))
+  (list (cons string nat))
+  :termination-by (length counts))
+
+(defun tel-bench--sort-counts (counts)
+  "Return COUNTS largest count first."
+  (if (null counts) nil
+    (tel-bench--insert-count (car counts) (tel-bench--sort-counts (cdr counts)))))
+(tel-declare tel-bench--sort-counts
+  ((counts (list (cons string nat)))) (list (cons string nat))
+  :termination-by (length counts))
+
+(defun tel-bench--categories (categories)
+  "Return an alist of (CATEGORY . COUNT) for CATEGORIES, largest first."
+  (tel-bench--sort-counts (tel-bench--count-categories categories nil)))
+(tel-declare tel-bench--categories ((categories (list string)))
+  (list (cons string nat)))
+
+(tel-theorem categories-empty ()
+  :prop (null (tel-bench--categories nil))
+  :by ((unfold tel-bench--categories tel-bench--count-categories
+               tel-bench--sort-counts)
+       (simp)))
+
+(tel-theorem categories-single ()
+  :prop (equal (tel-bench--categories (list "x"))
+               (list (cons "x" 1)))
+  :by ((unfold tel-bench--categories)
+       (rw (tel-bench--count-categories (list "x") nil))
+       (simp)
+       (rw (tel-bench--count-category "x" nil))
+       (simp)
+       (rw (tel-bench--count-categories nil (list (cons "x" 1))))
+       (simp)
+       (rw (tel-bench--sort-counts (list (cons "x" 1))))
+       (simp)
+       (rw (tel-bench--sort-counts nil))
+       (simp)
+       (rw (tel-bench--insert-count (cons "x" 1) nil))
+       (simp)))
 
 (defun tel-bench-report (result)
   "Return RESULT as Markdown."
@@ -124,7 +187,7 @@ SAMPLE greater than 1, only every SAMPLE-th theorem is checked."
                                 (truncate-string-to-width
                                  (replace-regexp-in-string "[\n|]" " " (plist-get f :detail))
                                  200))))
-                    (tel-bench--categories failures) "")))))
+                    (tel-bench--categories (mapcar (lambda (f) (plist-get f :category)) failures)) "")))))
       (concat
        (format "# Core round trip: %s\n\n" (plist-get result :modules))
        (format "| | |\n|---|---|\n| Pass | %d of %d theorems (%s%%) |\n" pass total
