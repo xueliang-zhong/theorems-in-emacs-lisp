@@ -73,16 +73,82 @@ character of TEXT, or nil if escapes make it unclear."
              (equal (tel--dedent-width "   ") 3))
   :by (decide))
 
+(defun tel--dedent-common (lines)
+  "Return the smallest indentation width of non-blank LINES, or nil."
+  (if (null lines) nil
+    (let* ((text (car (car lines)))
+           (rest (tel--dedent-common (cdr lines)))
+           (width (tel--dedent-width text)))
+      (if (string-empty-p (string-trim text))
+          rest
+        (if (null rest) width (min rest width))))))
+(tel-declare tel--dedent-common
+  ((lines (list (cons string (or null nat))))) (or null nat)
+  :termination-by (length lines))
+
+(defun tel--dedent-line (line common)
+  "Remove up to COMMON spaces from LINE."
+  (let* ((text (car line))
+         (pos (cdr line))
+         (n (min (or common 0) (length text))))
+    (cons (substring text n) (and pos (+ pos n)))))
+(tel-declare tel--dedent-line
+  ((line (cons string (or null nat))) (common (or null nat)))
+  (cons string (or null nat)))
+
+(defun tel--dedent-lines (lines common)
+  "Remove up to COMMON spaces from each of LINES."
+  (if (null lines) nil
+    (cons (tel--dedent-line (car lines) common)
+          (tel--dedent-lines (cdr lines) common))))
+(tel-declare tel--dedent-lines
+  ((lines (list (cons string (or null nat)))) (common (or null nat)))
+  (list (cons string (or null nat)))
+  :termination-by (length lines))
+
 (defun tel--dedent (lines)
   "Remove the indentation that LINES share, not counting the first line."
-  (let* ((width (lambda (l) (tel--dedent-width l)))
-         (common (cl-loop for (text . _) in (cdr lines)
-                          unless (string-blank-p text)
-                          minimize (funcall width text)))
-         (first (funcall width (caar lines))))
-    (cl-loop for (text . pos) in lines
-             for n = first then (min (or common 0) (length text))
-             collect (cons (substring text n) (and pos (+ pos n))))))
+  (if (null lines) nil
+    (let* ((line (car lines))
+           (first (tel--dedent-width (car line)))
+           (rest (tel--dedent-lines (cdr lines)
+                                    (tel--dedent-common (cdr lines)))))
+      (cons (tel--dedent-line line first) rest))))
+(tel-declare tel--dedent
+  ((lines (list (cons string (or null nat)))))
+  (list (cons string (or null nat))))
+
+(tel-theorem dedent-common-nil ()
+  :prop (null (tel--dedent-common nil))
+  :by (simp tel--dedent-common))
+
+(tel-theorem dedent-lines-nil ((common (or null nat)))
+  :prop (null (tel--dedent-lines nil common))
+  :by (simp tel--dedent-lines))
+
+(tel-theorem dedent-empty ()
+  :prop (null (tel--dedent nil))
+  :by (simp tel--dedent))
+
+(tel-theorem dedent-lines-length
+    ((lines (list (cons string (or null nat)))) (common (or null nat)))
+  :prop (equal (length (tel--dedent-lines lines common)) (length lines))
+  :by ((induction lines
+         (nil (simp tel--dedent-lines))
+         ((cons line rest ih)
+          (simp)
+          (rw (tel--dedent-lines (cons line rest) common))
+          (simp)
+          (rw ih)))))
+
+(tel-theorem dedent-length ((lines (list (cons string (or null nat)))))
+  :prop (equal (length (tel--dedent lines)) (length lines))
+  :by ((cases lines
+         (nil (simp tel--dedent))
+         ((cons line rest)
+          (unfold tel--dedent)
+          (simp)
+          (rw (dedent-lines-length rest (tel--dedent-common rest)))))))
 
 (defun tel--lean-lines (string after indent)
   "Return STRING, Lean tactics, as proof lines at INDENT.
