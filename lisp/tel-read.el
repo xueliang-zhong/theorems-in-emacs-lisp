@@ -145,9 +145,14 @@ comes as `tel--expand-loops' left it."
       | decreasing_tactic"
   "Lean text that proves that a recursive call is smaller.")
 
-(defun tel--using-lines (facts env)
-  "Return Lean lines that put FACTS, given in ENV, in a proof's context."
-  (mapcar (lambda (f) (concat "have := " (tel--fact f env))) facts))
+(defun tel--using-lines (facts)
+  "Return Lean lines that put FACT texts in a proof's context."
+  (mapcar (lambda (f) (concat "have := " f)) facts))
+(tel-declare tel--using-lines ((facts (list string))) (list string))
+
+(tel-theorem using-lines-example ()
+  :prop (equal (tel--using-lines (list "foo")) (list "have := foo"))
+  :by (simp tel--using-lines))
 
 (defun tel--signature (form pos forms)
   "Read the types in the tel-declare FORM at POS; its defun is among FORMS.
@@ -222,9 +227,9 @@ their types before any of their bodies."
                    ;; of the goals, so a fact about them may not be stated there.
                    (mapcar (lambda (text) (list (concat "    try " text) (tel--find-pos (cddr helping))
                                                 nil nil nil))
-                           (tel--using-lines (cddr helping) env))
+                           (tel--using-lines (mapcar (lambda (f) (tel--fact f env)) (cddr helping))))
                    (list (list (concat "    " tel--decreasing-tactic) pos nil nil nil))))
-             :using (and helping (tel--using-lines (cddr helping) env))
+             :using (and helping (tel--using-lines (mapcar (lambda (f) (tel--fact f env)) (cddr helping))))
              :using-facts (and helping (tel--bare (cddr helping)))
              :parameters (append (cl-loop for p in type-params
                                              append (list (tel-lean-name p) "_" "_"))
