@@ -180,6 +180,15 @@ Return (ENV . BINDERS), where BINDERS is a list of Lean binders."
 (defun tel--binder-context (binders)
   "Return the context entry for BINDERS."
   (if binders (format "∀ %s, " (string-join binders " ")) ""))
+(tel-declare tel--binder-context ((binders (list string))) string)
+
+(tel-theorem binder-context-nil ()
+  :prop (equal (tel--binder-context nil) "")
+  :by ((unfold tel--binder-context) (simp)))
+
+(tel-theorem binder-context-prefix ((binders (list string)))
+  :prop (implies binders (string-prefix-p "∀ " (tel--binder-context binders)))
+  :by ((intro h) (unfold tel--binder-context) (simp h)))
 
 ;;;; Type inference
 
@@ -483,9 +492,18 @@ maps the Lean names of the arguments to what is known about them."
            (let ((names (tel--argument-names types)))
              (tel--function `(lambda ,names (,name ,@names)) env types result facts))))))))
 
+(tel-type arg-name (member x y z u v w))
+
 (defun tel--argument-names (types)
-  "Return a list of argument names, one for each of TYPES."
-  (cl-loop for _ in types for name in '(x y z u v w) collect name))
+  "Return up to six argument names, one for each of TYPES."
+  (seq-take '(x y z u v w) (length types)))
+(tel-declare tel--argument-names ((types (list a))) (list arg-name) :types (a))
+
+(tel-theorem argument-names-length ((types (list a)))
+  :types (a)
+  :prop (equal (length (tel--argument-names types))
+               (min 6 (length types)))
+  :by ((unfold tel--argument-names) (grind)))
 
 (defun tel--on-list (method f l env result form)
   "Translate the list function L.METHOD F in ENV; F returns RESULT.
@@ -979,7 +997,6 @@ number."
            (tel--widens-p from (nth 2 to)))
       (and (tel--list-type-p from) (tel--list-type-p to)
            (tel--widens-p (tel--elem from) (tel--elem to)))))
-
 (defun tel--coerce (term type form)
   "Return TERM converted to TYPE, or fail and blame FORM."
   (let ((from (tel-term-type term)))

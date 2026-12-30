@@ -315,5 +315,22 @@ ONLY, of that function alone.  Return 0 if no mutant survived, else 1."
           (if (zerop (alist-get 'survived counts 0)) 0 1))
       (delete-directory dir t))))
 
+
+(tel-theorem spread-empty ((n (or null nat)))
+  :prop (equal (tel--spread (the (list nat) nil) n) nil)
+  :by ((unfold tel--spread) (simp)))
+
+(tel-theorem spread-zero ((items (list a)) (n (or null nat)))
+  :types (a)
+  :prop (implies (equal n 0) (equal (tel--spread items n) nil))
+  :by ((intro h) (subst h) (unfold tel--spread)
+       (split (whole (grind (apply-fact List.length_eq_zero_iff)))
+              (part (rw (tel--spread/next items (the (or null nat) 0) 0)) (simp)))))
+
+(tel-theorem spread-single ((x a))
+  :types (a)
+  :prop (equal (tel--spread (list x) 1) (list x))
+  :by ((unfold tel--spread) (simp)))
+
 (provide 'tel-mutate)
 ;;; tel-mutate.el ends here

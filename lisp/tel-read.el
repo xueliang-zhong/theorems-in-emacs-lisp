@@ -753,6 +753,30 @@ The facts of :using are about the arguments, so these are named first."
           (and (eq (tel-item-kind item) 'declare) (mapcar #'car (tel-item-termination item)))
           (and (eq (tel-item-kind item) 'declare) (tel-item-using item))))
 
+(defun tel--text-mentions-p (marks texts)
+  "Return non-nil when one of MARKS occurs in one of TEXTS."
+  (cl-some (lambda (text)
+             (cl-some (lambda (mark) (and (string-search mark text) t)) marks))
+           texts))
+(tel-declare tel--text-mentions-p ((marks (list string)) (texts (list string))) bool)
+
+(tel-theorem mentions-text-no-marks ((texts (list string)))
+  :prop (not (tel--text-mentions-p nil texts))
+  :by ((unfold tel--text-mentions-p) (simp)))
+
+(tel-theorem mentions-text-no-texts ((marks (list string)))
+  :prop (not (tel--text-mentions-p marks nil))
+  :by ((unfold tel--text-mentions-p) (simp)))
+
+(tel-theorem mentions-text-found
+    ((marks (list string)) (texts (list string))
+     (mark string) (text string))
+  :prop (implies (and (member mark marks) (member text texts)
+                      (string-search mark text))
+                 (tel--text-mentions-p marks texts))
+  :by ((intro h) (obtain (hm ht hs) h) (unfold tel--text-mentions-p)
+       (grind)))
+
 (defun tel-imports (program)
   "Return the import lines that PROGRAM needs."
   (delete-dups
@@ -761,9 +785,7 @@ The facts of :using are about the arguments, so these are named first."
     (cl-loop for (module . marks) in '(("Tel.Lisp" "Tel.Lisp.") ("Tel.Arith" "Tel.Arith." "Int.fmod")
                                           ("Tel.Str" "Tel.Str." "isPrefixOf" "isSuffixOf") ("Tel.Match" "Tel.Match."))
              when (cl-some (lambda (item)
-                             (cl-some (lambda (text)
-                                        (cl-some (lambda (m) (string-search m text)) marks))
-                                      (tel--item-texts item)))
+                             (tel--text-mentions-p marks (tel--item-texts item)))
                            (tel-program-items program))
              collect (concat "import " module))
     (cl-loop for item in (tel-program-items program)
