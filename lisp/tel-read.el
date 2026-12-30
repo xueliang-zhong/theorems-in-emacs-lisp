@@ -154,6 +154,10 @@ comes as `tel--expand-loops' left it."
   :prop (equal (tel--using-lines (list "foo")) (list "have := foo"))
   :by (simp tel--using-lines))
 
+(tel-theorem using-lines-empty ()
+  :prop (null (tel--using-lines nil))
+  :by (simp tel--using-lines))
+
 (defun tel--signature (form pos forms)
   "Read the types in the tel-declare FORM at POS; its defun is among FORMS.
 Make the function known, and return a function of no arguments that
