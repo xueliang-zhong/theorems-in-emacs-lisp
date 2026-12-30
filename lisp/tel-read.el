@@ -893,35 +893,66 @@ grind_pattern List.mem_of_mem_tail => a ∈ l.tail
 Lisp functions recurse with car and cdr, Lean's automation expects
 patterns.")
 
-(defun tel--affix-facts (program)
-  "Return Lean text that gives grind the length of each literal that a
-function of PROGRAM tests as a prefix or a suffix of a string."
-  (let ((seen nil) (out nil) (n 0))
-    (dolist (item (tel-program-items program))
-      (when (eq (tel-item-kind item) 'declare)
-        (let ((text (mapconcat #'identity
-                               (cons (tel-item-head item)
-                                     (mapcar #'tel-side-statement (tel-item-sides item)))
-                               "\n"))
-              (start 0))
-          (while (string-match "\\(\\[\\(?:'\\(?:\\\\.\\|[^'\\\\]\\)'\\(?:, \\)?\\)*\\]\\)\\.is\\(Prefix\\|Suffix\\)Of"
-                               text start)
-            (let ((chars (match-string 1 text)) (kind (match-string 2 text)))
-              (setq start (match-end 0))
-              (unless (member (cons chars kind) seen)
-                (push (cons chars kind) seen)
-                (setq n (1+ n))
-                (let ((count 0) (i 0))
-                  (while (string-match "'\\(?:\\\\.\\|[^'\\\\]\\)'" chars i)
-                    (setq count (1+ count) i (match-end 0)))
-                  (push (format "theorem «tel:affix:%d» (s : String) (h : %s.is%sOf s.toList = true) :
+(defun tel--affix-count (chars)
+  "Count the quoted characters in CHARS."
+  (let ((count 0) (i 0))
+    (while (string-match "'\\(?:\\\\.\\|[^'\\\\]\\)'" chars i)
+      (setq count (1+ count) i (or (match-end 0) i)))
+    count))
+(tel-declare tel--affix-count ((chars string)) nat
+  :loops ((while :requires (<= i (length chars))
+                :termination-by (max 0 (- (length chars) i)))))
+
+(defun tel--affix-text (text seen out n)
+  "Collect affix facts in TEXT, extending SEEN, OUT and N.
+Return (OUT SEEN . N)."
+  (let ((start 0))
+    (while (string-match "\\(\\[\\(?:'\\(?:\\\\.\\|[^'\\\\]\\)'\\(?:, \\)?\\)*\\]\\)\\.is\\(Prefix\\|Suffix\\)Of"
+                         text start)
+      (let ((chars (or (match-string 1 text) ""))
+            (kind (or (match-string 2 text) "")))
+        (setq start (or (match-end 0) start))
+        (unless (member (cons chars kind) seen)
+          (push (cons chars kind) seen)
+          (setq n (1+ n))
+          (let ((count (tel--affix-count chars)))
+            (push (format "theorem «tel:affix:%d» (s : String) (h : %s.is%sOf s.toList = true) :
     %d ≤ s.length := by
   have := Tel.Str.is%sOf_string_length h
   simpa using this
 grind_pattern «tel:affix:%d» => %s.is%sOf s.toList
 " n chars kind count kind n chars kind)
-                        out))))))))
-    (string-join (nreverse out) "\n")))
+                  out)))))
+    (cons out (cons seen n))))
+(tel-declare tel--affix-text
+  ((text string) (seen (list (cons (or null string) (or null string))))
+   (out (list string)) (n nat))
+  (cons (list string) (cons (list (cons (or null string) (or null string))) nat))
+  :loops ((while :requires (<= start (length text))
+                :termination-by (max 0 (- (length text) start)))))
+
+(defun tel--affix-texts (texts seen out n)
+  "Collect affix facts from TEXTS, starting from SEEN, OUT and N.
+Return (OUT SEEN . N)."
+  (if (null texts)
+      (cons out (cons seen n))
+    (let ((state (tel--affix-text (car texts) seen out n)))
+      (tel--affix-texts (cdr texts) (cadr state) (car state) (cddr state)))))
+(tel-declare tel--affix-texts
+  ((texts (list string)) (seen (list (cons (or null string) (or null string))))
+   (out (list string)) (n nat))
+  (cons (list string) (cons (list (cons (or null string) (or null string))) nat))
+  :termination-by (length texts))
+
+(defun tel--affix-facts (texts)
+  "Return Lean text for affix literals found in declaration TEXTS."
+  (let ((state (tel--affix-texts texts nil nil 0)))
+    (string-join (reverse (car state)) "\n")))
+(tel-declare tel--affix-facts ((texts (list string))) string)
+
+(tel-theorem affix-facts-empty ()
+  :prop (equal (tel--affix-facts nil) "")
+  :by ((unfold tel--affix-facts) (simp tel--affix-texts)))
 
 (defun tel--regexp-min-length (re)
   "Return the fewest characters a match of the regexp RE takes, or less.
@@ -1078,7 +1109,15 @@ of items; their proofs, side conditions included, are replaced by sorry."
                       collect (or (tel-item-head item) ""))
              t)
         (out tel--list-facts nil))
-      (let ((affixes (tel--affix-facts program)))
+      (let ((affixes
+             (tel--affix-facts
+              (cl-loop for item in (tel-program-items program)
+                       when (eq (tel-item-kind item) 'declare)
+                       collect (mapconcat #'identity
+                                          (cons (tel-item-head item)
+                                                (mapcar #'tel-side-statement
+                                                        (tel-item-sides item)))
+                                          "\n")))))
         (unless (string-empty-p affixes) (out affixes nil)))
       (let ((regexps (tel--regexp-facts program)))
         (unless (string-empty-p regexps) (out regexps nil)))
