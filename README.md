@@ -22,6 +22,7 @@ with one command. The tool is `tel`, and TEL is the project's abbreviation.
 
     bin/tel check FILE.el          # prove everything, or say what is missing
     bin/tel check --json FILE.el   # the same for programs
+    bin/tel obligations FILE.el    # list every proof obligation, without Lean
     bin/tel emit FILE.el           # show the generated Lean
     bin/tel diff-test FILE.el      # compare Emacs and Lean on random inputs
     bin/tel mutate FILE.el         # break the code on purpose; list what no theorem notices
@@ -31,6 +32,15 @@ with one command. The tool is `tel`, and TEL is the project's abbreviation.
 
 The last form also lists every statement that differs from the Git revision
 REV, so that a person can see when a theorem was changed instead of proved.
+
+`bin/tel obligations` reads the translation IR without running Lean. It
+pretty-prints every explicit theorem (saying whether `:by` is present), every
+side condition that tel emits for a theorem statement, and every implicit side
+condition or termination condition from a `tel-declare` that no `tel-theorem`
+states, each with its source location. Each side or termination condition says
+whether it is handled by the automatic tactic or supported by `:using`
+theorems or other facts; `--json` gives the same list as data, which is useful
+when handing the open obligations to another person or agent.
 
 `tel-declare` gives a `defun` its types, so that theorems can mention it; see
 [examples/sum.el](examples/sum.el). Where the translation is only faithful

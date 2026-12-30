@@ -24,6 +24,9 @@ Usage: tel COMMAND [ARGS]
                                list statements that differ from that Git revision;
                                with --lean-escapes count raw Lean uses
   tel emit FILE                Print the generated Lean
+  tel obligations [--json] FILE...
+                               List the proof obligations derived from the
+                               file, without running Lean
   tel diff-test [--count N] [--seed SEED] FILE...
                                Compare Elisp and Lean on generated inputs
   tel mutate [--jobs N] [--max N] [--only FUNCTION] FILE
@@ -121,6 +124,19 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
         (princ (car (tel-generate program)))
         0))))
 
+(defun tel-cli--obligations (args)
+  "Run tel obligations with ARGS."
+  (pcase-let ((`(,options . ,files)
+               (tel-cli--parse args '(("--json")))))
+    (let ((results
+           (mapcar (lambda (file)
+                     (tel-obligations-result (tel-read-file file)))
+                   files)))
+      (if (assoc "--json" options)
+          (princ (concat (tel-json results) "\n"))
+        (mapc #'tel-print-obligations results))
+      (apply #'max (mapcar (lambda (r) (plist-get r :exit)) results)))))
+
 (defun tel-cli--natural (options flag default)
   "Return the number given for FLAG in OPTIONS, or DEFAULT."
   (let ((value (cdr (assoc flag options))))
@@ -177,6 +193,7 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
     (`(,(or "help" "--help" "-h") . ,_) (princ tel-cli-usage) 0)
     (`("check" . ,rest) (tel-cli--check rest))
     (`("emit" . ,rest) (tel-cli--emit rest))
+    (`("obligations" . ,rest) (tel-cli--obligations rest))
     (`("diff-test" . ,rest) (tel-cli--diff-test rest))
     (`("bench" . ,rest) (tel-cli--bench rest))
     (`("mutate" . ,rest) (tel-cli--mutate rest))

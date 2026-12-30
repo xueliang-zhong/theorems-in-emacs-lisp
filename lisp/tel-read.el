@@ -31,6 +31,7 @@
   calls                                 ; declared functions it uses
   group                                 ; mutually recursive items, or nil
   using                                 ; for declare: Lean lines from :using
+  using-facts                           ; for declare: source forms from :using
   parameters)                           ; for declare: Lean names of arguments
 
 (cl-defstruct tel-program
@@ -224,6 +225,7 @@ their types before any of their bodies."
                            (tel--using-lines (cddr helping) env))
                    (list (list (concat "    " tel--decreasing-tactic) pos nil nil nil))))
              :using (and helping (tel--using-lines (cddr helping) env))
+             :using-facts (and helping (tel--bare (cddr helping)))
              :parameters (append (cl-loop for p in type-params
                                              append (list (tel-lean-name p) "_" "_"))
                                     (mapcar #'cddr params))

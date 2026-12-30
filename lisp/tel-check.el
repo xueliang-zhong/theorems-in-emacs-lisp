@@ -11,6 +11,8 @@
 
 ;;; Code:
 
+(require 'cl-lib)
+(require 'pp)
 (require 'tel-read)
 (require 'tel)
 
@@ -480,6 +482,211 @@ that was added, changed or removed."
              (tel-statement-changes
               program (tel--git-show (tel-program-file program) revision) revision)))
 
+;;;; Proof obligations
+
+;; Obligations are read from the translation IR without running Lean:
+;; every theorem, the side conditions that translation requires, and
+;; the termination measure of each recursive declaration.
+
+(defun tel--obligation-at (program pos kind name &rest fields)
+  "Return an obligation plist for PROGRAM at POS.
+KIND and NAME describe it; FIELDS are additional plist entries."
+  (pcase-let ((`(,line . ,column) (tel--line-col program pos)))
+    (append (list :kind kind :name (symbol-name name)
+                  :line line :column column)
+            fields)))
+
+(defun tel--theorem-names (program)
+  "Return the names of the theorems of PROGRAM."
+  (cl-loop for item in (tel-program-items program)
+           when (eq (tel-item-kind item) 'theorem)
+           collect (tel-item-name item)))
+
+(defun tel--using-support (item theorem-names)
+  "Return (THEOREMS . OTHER-FACTS) from the :using facts of ITEM.
+THEOREMS are names of theorems in THEOREM-NAMES, as strings;
+OTHER-FACTS are pretty source texts of the remaining facts."
+  (let (theorems others)
+    (dolist (fact (tel-item-using-facts item))
+      (let* ((head (if (consp fact) (car-safe fact) fact))
+             (name (and (symbolp head) (bare-symbol head))))
+        (if (and name (memq name theorem-names))
+            (cl-pushnew (symbol-name name) theorems :test #'equal)
+          (push (string-trim (pp-to-string fact)) others))))
+    (cons (nreverse theorems) (nreverse others))))
+
+(defun tel--obligation-support (item theorem-names)
+  "Return support fields for a side condition or termination of ITEM.
+THEOREM-NAMES are the theorems of the same program."
+  (let* ((facts (tel-item-using-facts item))
+         (split (tel--using-support item theorem-names)))
+    (list :support (if facts "using" "auto")
+          :theorems (vconcat (car split))
+          :other-facts (vconcat (cdr split)))))
+
+(defun tel--obligations-of-item (program item theorem-names)
+  "Return the proof obligations of ITEM in PROGRAM.
+THEOREM-NAMES are the theorem names of PROGRAM."
+  (let* ((name (tel-item-name item))
+         (kind (tel-item-kind item))
+         (support (tel--obligation-support item theorem-names))
+         (sides
+          (cl-loop for side in (tel-item-sides item)
+                   for index from 1
+                   collect (append
+                            (tel--obligation-at
+                             program (tel-side-pos side)
+                             "side-condition" name
+                             :origin (if (eq kind 'declare)
+                                         "implicit-declaration"
+                                       "inside-theorem")
+                             :index index
+                             :message (tel-side-message side)
+                             :statement (tel-side-statement side))
+                            support))))
+    (pcase kind
+      ('declare
+       (append
+        (when (tel-item-termination item)
+          (list (append
+                 (tel--obligation-at
+                  program (tel-item-pos item)
+                  "termination" name
+                  :origin "implicit-declaration"
+                  :message "recursive calls must decrease"
+                  :statement (caar (tel-item-termination item)))
+                 support)))
+        sides))
+      ('theorem
+       (let ((given (and (tel-item-proof item) t)))
+         (append
+          (list (tel--obligation-at
+                 program (tel-item-pos item)
+                 "theorem" name
+                 :origin "theorem"
+                 :status (if given "proof-given" "proof-missing")
+                 :message (if given "proof given" "proof missing (add :by)")
+                 :statement (string-trim
+                             (pp-to-string (tel--specification item)))))
+          sides)))
+      (_ nil))))
+
+(defun tel-obligations (program)
+  "Return the proof obligations of PROGRAM in source order.
+Each obligation is a plist with :kind, :name, :origin, :line, :column,
+:message and :statement.  :origin is \"theorem\" for a tel-theorem,
+\"inside-theorem\" for a side condition of its statement, and
+\"implicit-declaration\" for a side condition or termination condition
+of a tel-declare that no tel-theorem states.  A theorem also has
+:status, and a side condition has :index.  Side conditions and
+termination conditions have :support (\"auto\" or \"using\"),
+:theorems naming the :using theorems that support them, and
+:other-facts for :using facts that are not theorems."
+  (let ((theorem-names (tel--theorem-names program))
+        out)
+    (dolist (item (tel-program-items program))
+      (setq out (append out (tel--obligations-of-item program item theorem-names))))
+    out))
+
+(defun tel-obligations-result (program)
+  "Return the obligations result plist for PROGRAM."
+  (let* ((errors (tel-program-errors program))
+         (diagnostics
+          (cl-loop for (pos . message) in errors
+                   collect (tel--diagnostic program pos nil message))))
+    (list :file (tel-program-file program)
+          :exit (if errors 2 0)
+          :diagnostics (tel--sort-diagnostics diagnostics)
+          :obligations (vconcat (unless errors (tel-obligations program))))))
+
+(defun tel--print-indented-text (text)
+  "Print TEXT with its lines indented for a proof obligation."
+  (dolist (line (split-string text "\n"))
+    (princ (format "  %s\n" line))))
+
+(defun tel--obligation-support-text (o)
+  "Return how obligation O is supported."
+  (pcase (plist-get o :support)
+    ("using"
+     (let ((theorems (append (plist-get o :theorems) nil))
+           (others (append (plist-get o :other-facts) nil))
+           (parts nil))
+       (when theorems
+         (push (format "theorem%s %s"
+                       (if (= (length theorems) 1) "" "s")
+                       (string-join theorems ", "))
+               parts))
+       (when others
+         (push (format "%sfact%s %s"
+                       (if theorems "other " "")
+                       (if (= (length others) 1) "" "s")
+                       (string-join others ", "))
+               parts))
+       (if parts
+           (concat "supported by :using " (string-join (nreverse parts) " and "))
+         "via :using")))
+    (_ "handled by automatic tactic")))
+
+(defun tel-print-obligations (result)
+  "Print the proof obligations of the file in RESULT."
+  (dolist (d (plist-get result :diagnostics))
+    (princ (format "%s:%d:%d: %s: %s%s\n"
+                   (plist-get result :file) (plist-get d :line) (plist-get d :column)
+                   (plist-get d :severity)
+                   (if-let* ((name (plist-get d :name))) (concat name ": ") "")
+                   (plist-get d :message))))
+  (let ((obligations (append (plist-get result :obligations) nil)))
+    (dolist (o obligations)
+      (let ((at (format "%s:%d:%d: obligation: %s: "
+                        (plist-get result :file)
+                        (plist-get o :line) (plist-get o :column)
+                        (plist-get o :name)))
+            (support (tel--obligation-support-text o)))
+        (pcase (plist-get o :origin)
+          ("implicit-declaration"
+           (pcase (plist-get o :kind)
+             ("termination"
+              (princ (format "%simplicit termination (not a tel-theorem; %s): %s\n"
+                             at support (plist-get o :message))))
+             (_
+              (princ (format "%simplicit side condition %d (not a tel-theorem; %s): %s\n"
+                             at (plist-get o :index) support (plist-get o :message))))))
+          ("inside-theorem"
+           (princ (format "%sinside-theorem side condition %d (%s): %s\n"
+                          at (plist-get o :index) support (plist-get o :message))))
+          (_
+           (princ (format "%sexplicit theorem: %s\n" at (plist-get o :message)))))
+        (tel--print-indented-text (or (plist-get o :statement) ""))))
+    (unless (plist-get result :diagnostics)
+      (let* ((by-origin (lambda (origin &optional kind)
+                         (cl-count-if
+                          (lambda (o)
+                            (and (equal (plist-get o :origin) origin)
+                                 (or (null kind)
+                                     (equal (plist-get o :kind) kind))))
+                          obligations)))
+            (theorems (cl-count "theorem" obligations :key (lambda (o) (plist-get o :kind))
+                                :test #'equal))
+            (missing (cl-count "proof-missing" obligations :key (lambda (o) (plist-get o :status))
+                               :test #'equal))
+            (inside (funcall by-origin "inside-theorem"))
+            (implicit (funcall by-origin "implicit-declaration"))
+            (implicit-sides (funcall by-origin "implicit-declaration" "side-condition"))
+            (implicit-terminations (funcall by-origin "implicit-declaration" "termination"))
+            (automatic (cl-count-if
+                        (lambda (o)
+                          (and (equal (plist-get o :origin) "implicit-declaration")
+                               (equal (plist-get o :support) "auto")))
+                        obligations))
+            (via-using (- implicit automatic)))
+        (princ (format (concat "%s: %d proof obligations: %d explicit theorems (%d missing proof), "
+                               "%d theorem-internal side conditions, %d implicit declaration obligations "
+                               "(%d side conditions, %d terminations; %d automatic tactic, %d via :using)\n")
+                       (plist-get result :file) (length obligations)
+                       theorems missing inside implicit implicit-sides implicit-terminations
+                       automatic via-using)))))
+  nil)
+
 ;;;; Output
 
 (defun tel--lean-escapes-in (form)
@@ -562,7 +769,7 @@ and `tel-lean' for a top-level tel-lean form."
                ((and (consp x) (keywordp (car x)))
                 (cl-loop for (k v) on x by #'cddr
                          collect k
-                         collect (if (memq k '(:theorems :diagnostics :changes))
+                         collect (if (memq k '(:theorems :diagnostics :changes :obligations))
                                      (vconcat (mapcar #'encode v))
                                    (encode v))))
                (t x))))

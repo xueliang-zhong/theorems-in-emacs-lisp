@@ -18,12 +18,22 @@ Paths are relative to the root of the tel repository.
 ```
 bin/tel check FILE.el           # 0: all proved, 1: failed or incomplete, 2: not translatable, 3: tool error
 bin/tel check --json FILE.el    # the same, as data
+bin/tel obligations FILE.el     # list theorems, side conditions and termination obligations
+bin/tel obligations --json FILE.el   # the same list, as data
 bin/tel emit FILE.el            # the Lean that tel makes, to see what a form means
 bin/tel diff-test FILE.el       # run each declared function in Emacs and in Lean, and compare
 bin/tel mutate FILE.el          # change the code a little; list what no theorem notices
 bin/tel check --statements-from REV FILE.el   # list statements changed since a Git revision
 bin/tel check --lean-escapes FILE.el          # list raw Lean escape uses and counts
 ```
+
+`tel obligations` does not run Lean. It reads the translation IR and highlights
+explicit theorems (marking a missing `:by`), side conditions inside theorem
+statements, and implicit side or termination obligations from declarations
+that no `tel-theorem` states, with source locations. For each side or
+termination condition it also says whether the automatic tactic handles it or
+which `:using` theorems and facts support it, as a checklist for writing
+proofs.
 
 1. Write the `defun`, then its `tel-declare`. Check: an error here is about the
    translation, such as a type that tel cannot tell, or a side condition.
