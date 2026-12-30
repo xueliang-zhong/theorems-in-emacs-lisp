@@ -256,6 +256,10 @@ and the AXIOMS that the theorem uses.  Return nil if nothing is."
   :prop (equal (tel--axiom-problem problem axioms) problem)
   :by (simp tel--axiom-problem))
 
+(tel-theorem problem-returned ((problem (or null string)) (axioms (list string)))
+  :prop (implies problem (equal (tel--axiom-problem problem axioms) problem))
+  :by ((intro h) (unfold tel--axiom-problem) (simp h)))
+
 ;; The other way: a theorem on the standard axioms is accepted.
 (tel-theorem allowed-is-accepted ((axioms (list string)))
   :prop (implies (forall ((a string)) (implies (member a axioms) (member a tel-allowed-axioms)))
