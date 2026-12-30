@@ -747,17 +747,23 @@ FORMS are all forms of the file."
   "by\n  intros\n  first | omega | grind [List.length_eq_zero_iff] | (simp_all; done)"
   "Lean proof tried for side conditions.")
 
-(defun tel--side-proof-of (item)
-  "Return the Lean proof tried for the side conditions of ITEM.
+(defun tel--side-proof-of (using parameters)
+  "Return the Lean proof tried for the side conditions of USING and PARAMETERS.
 The facts of :using are about the arguments, so these are named first."
-  (if (null (tel-item-using item)) tel--side-proof
+  (if (null using) tel--side-proof
     (concat "by\n"
-            (if (tel-item-parameters item)
-                (format "  intro %s\n" (string-join (tel-item-parameters item) " "))
+            (if parameters
+                (format "  intro %s\n" (string-join parameters " "))
               "")
             "  intros\n"
-            (mapconcat (lambda (l) (concat "  " l "\n")) (tel-item-using item) "")
+            (mapconcat (lambda (l) (concat "  " l "\n")) using "")
             "  first | omega | grind [List.length_eq_zero_iff] | (simp_all; done)")))
+(tel-declare tel--side-proof-of
+  ((using (list string)) (parameters (list string))) string)
+
+(tel-theorem side-proof-no-using ((parameters (list string)))
+  :prop (equal (tel--side-proof-of nil parameters) tel--side-proof)
+  :by (simp tel--side-proof-of))
 
 (defun tel--item-texts (item)
   "Return the pieces of Lean text that ITEM produces."
@@ -1006,7 +1012,7 @@ of items; their proofs, side conditions included, are replaced by sorry."
            (cl-loop for side in (tel-item-sides item) for n from 1 do
                     (out (format "theorem «%s» : %s := %s" (tel-side-name (symbol-name (tel-item-name item)) n)
                                  (tel-side-statement side)
-                                 (if (omit-p item) "by sorry" (tel--side-proof-of item)))
+                                 (if (omit-p item) "by sorry" (tel--side-proof-of (tel-item-using item) (tel-item-parameters item))))
                          (list item (tel-side-pos side) nil
                                (tel-side-message side)))
                     (out "" nil))))
