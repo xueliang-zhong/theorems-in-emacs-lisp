@@ -241,10 +241,15 @@ relation is used as a theorem that takes the rule's variables."
                                     (format "%s.%s" (tel-relation-lean-name r) (cadr rule))
                                     (unless (tel-relation-types r) (cddr rule)))))))))
 
-(defun tel--unknown-fact (form)
-  "Fail because FORM names nothing a proof can use."
-  (tel--fail form "%s is not a declared function, an earlier theorem or a hypothesis; \
-for a name in Lean write (lean \"...\")" (tel--show form)))
+(defun tel--unknown-fact-message (shown)
+  "Return the error message for unknown fact text SHOWN."
+  (format "%s is not a declared function, an earlier theorem or a hypothesis; \
+for a name in Lean write (lean \"...\")" shown))
+(tel-declare tel--unknown-fact-message ((shown string)) string)
+
+(tel-theorem unknown-fact-message-prefix ((shown string))
+  :prop (string-prefix-p shown (tel--unknown-fact-message shown))
+  :by ((unfold tel--unknown-fact-message) (simp)))
 
 (defun tel--fact-argument (arg type env)
   "Translate ARG, given to a theorem that wants TYPE there, in ENV.
@@ -269,7 +274,7 @@ Lean.  If NESTED, the text can be used as an argument."
     (pcase form
       ((pred symbolp)
        (pcase (tel--lookup-fact form env)
-         ('nil (tel--unknown-fact form))
+         ('nil (tel--fail form (tel--unknown-fact-message (tel--show form))))
          (`(variable . ,_)
           (tel--fail form "%s is a variable, not a fact" (tel--show form)))
          (`(,_ ,name . ,_) name)))
@@ -308,7 +313,7 @@ Lean.  If NESTED, the text can be used as an argument."
                                      collect (tel--fact-argument
                                               a (and (eq kind 'theorem) (nth i types)) env)))
                  " ")))
-         (_ (tel--unknown-fact head))))
+         (_ (tel--fail head (tel--unknown-fact-message (tel--show head))))))
       (_ (tel--fail form "not a fact: %s" (tel--show form))))))
 
 (defconst tel--fact-bundles
