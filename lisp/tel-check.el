@@ -194,7 +194,12 @@ Return an alist of (NAME PROBLEM AXIOMS)."
                         end
                         append (cl-loop for i from 1 to (length (tel-item-sides item))
                                         collect (tel-side-name (symbol-name (tel-item-name item)) i)))))
-    (pcase-let* ((lean-names (mapcar #'tel--plain-lean-name names))
+    (pcase-let* ((lean-names
+                  (mapcar (lambda (name)
+                            (if (string-prefix-p "tel-side:" name)
+                                name
+                              (tel--plain-lean-name (tel-lean-name (intern name)))))
+                          names))
                  (`(,status ,out ,err)
                   (tel--call dir (concat (string-join lean-names "\n") "\n")
                              (tel--executable "tel-verify" "Verify.lean")
@@ -220,10 +225,10 @@ Return an alist of (NAME PROBLEM AXIOMS)."
   :prop (null (tel--without-namespace nil namespace))
   :by (simp tel--without-namespace))
 
-(defun tel--plain-lean-name (name)
-  "Return the Lean name for the Elisp NAME without French quotes."
-  (if (string-prefix-p "tel-side:" name) name
-    (string-trim (tel-lean-name (intern name)) "«" "»")))
+(defun tel--plain-lean-name (lean)
+  "Return the Lean name LEAN without French quotes."
+  (string-replace "»" "" (string-replace "«" "" lean)))
+(tel-declare tel--plain-lean-name ((lean string)) string)
 
 (defun tel--disallowed (axioms)
   "Return those of AXIOMS that are not in `tel-allowed-axioms'."
