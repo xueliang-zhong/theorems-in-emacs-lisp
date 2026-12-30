@@ -416,12 +416,7 @@ Return (STATUSES . DIAGNOSTICS); STATUSES maps items to (STATUS . AXIOMS)."
   :prop (null (tel--sort-keyed (the (list (cons (cons nat nat) nat)) nil)))
   :by ((unfold tel--sort-keyed tel--sort-keyed-1) (simp)))
 
-(defun tel--sort-diagnostics (diagnostics)
-  "Return DIAGNOSTICS in source order."
-  (mapcar #'cdr
-          (tel--sort-keyed
-           (mapcar (lambda (d) (cons (cons (plist-get d :line) (plist-get d :column)) d))
-                   diagnostics))))
+
 
 (defun tel--result (program statuses diagnostics)
   "Assemble the result for PROGRAM from STATUSES and DIAGNOSTICS."
@@ -445,7 +440,10 @@ Return (STATUSES . DIAGNOSTICS); STATUSES maps items to (STATUS . AXIOMS)."
                       ((or diagnostics incomplete) 1)
                       (t 0))
           :theorems theorems
-          :diagnostics (tel--sort-diagnostics (append diagnostics incomplete)))))
+          :diagnostics (mapcar #'cdr
+                 (tel--sort-keyed
+                  (mapcar (lambda (d) (cons (cons (plist-get d :line) (plist-get d :column)) d))
+                          (append diagnostics incomplete)))))))
 
 (defun tel-check-program (program)
   "Check PROGRAM and return a result plist."
@@ -683,7 +681,10 @@ and :other-facts for :using facts that are not theorems."
                    collect (tel--diagnostic program pos nil message))))
     (list :file (tel-program-file program)
           :exit (if errors 2 0)
-          :diagnostics (tel--sort-diagnostics diagnostics)
+          :diagnostics (mapcar #'cdr
+                      (tel--sort-keyed
+                       (mapcar (lambda (d) (cons (cons (plist-get d :line) (plist-get d :column)) d))
+                               diagnostics)))
           :obligations (vconcat (unless errors (tel-obligations program))))))
 
 (defun tel--print-indented-text (text)
