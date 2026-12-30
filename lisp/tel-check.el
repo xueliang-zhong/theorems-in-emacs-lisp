@@ -268,6 +268,22 @@ and the AXIOMS that the theorem uses.  Return nil if nothing is."
        (have no-sorry (not (member "sorryAx" axioms)) :by ((intro m) (have k :from (h "sorryAx" m)) (simp :at k)))
        (simp no-sorry) (grind seq-remove)))
 
+
+(tel-theorem allowed-not-disallowed ((a string) (axioms (list string)))
+  :prop (implies (member a tel-allowed-axioms)
+                 :then (not (member a (tel--disallowed axioms))))
+  :by ((intro h) (have dm :from (disallowed-members a axioms)) (grind)))
+
+(tel-theorem absent-not-disallowed ((a string) (axioms (list string)))
+  :prop (implies (not (member a axioms))
+                 :then (not (member a (tel--disallowed axioms))))
+  :by ((intro h) (have dm :from (disallowed-members a axioms)) (grind)))
+
+(tel-theorem sorry-problem ((axioms (list string)))
+  :prop (implies (member "sorryAx" axioms)
+                 :then (not (null (tel--axiom-problem nil axioms))))
+  :by ((intro h) (unfold tel--axiom-problem) (simp h)))
+
 (defun tel--judge (report)
   "Return the problem that the verifier REPORT (NAME PROBLEM AXIOMS) shows."
   (tel--axiom-problem (nth 1 report) (nth 2 report)))

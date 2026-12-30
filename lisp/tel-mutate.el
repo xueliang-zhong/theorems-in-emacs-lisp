@@ -332,5 +332,27 @@ ONLY, of that function alone.  Return 0 if no mutant survived, else 1."
   :prop (equal (tel--spread (list x) 1) (list x))
   :by ((unfold tel--spread) (simp)))
 
+
+(tel-theorem spread-exact-length ((items (list a)) (n (or null nat)))
+  :types (a)
+  :prop (implies n (< n (length items))
+                 :then (and (<= (length (tel--spread items n)) n)
+                            (<= n (length (tel--spread items n)))))
+  :by ((intro hn hlt)
+       (constructor)
+       (exact (spread-at-most items n hn))
+       (unfold tel--spread)
+       (split (whole (grind)) (part (have key :from (spread-next-length items n 0 hn hlt))
+                                   (simp key)))))
+
+(tel-theorem spread-positive-length ((items (list a)) (n (or null nat)))
+  :types (a)
+  :prop (implies n (< 0 n) (< n (length items))
+                 :then (< 0 (length (tel--spread items n))))
+  :by ((intro hn hpos hlt)
+       (have e :from (spread-exact-length items n hn hlt))
+       (obtain (low high) e)
+       (omega)))
+
 (provide 'tel-mutate)
 ;;; tel-mutate.el ends here

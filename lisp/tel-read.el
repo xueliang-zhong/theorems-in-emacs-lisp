@@ -777,6 +777,28 @@ The facts of :using are about the arguments, so these are named first."
   :by ((intro h) (obtain (hm ht hs) h) (unfold tel--text-mentions-p)
        (grind)))
 
+(tel-theorem mentions-text-exact
+    ((marks (list string)) (texts (list string)))
+  :prop (iff (tel--text-mentions-p marks texts)
+             (exists ((mark string)) (exists ((text string))
+               (and (member mark marks) (member text texts)
+                    (string-search mark text)))))
+  :by ((unfold tel--text-mentions-p) (grind)))
+
+(tel-theorem mentions-text-text-cons
+    ((marks (list string)) (text string) (texts (list string)))
+  :prop (iff (tel--text-mentions-p marks (cons text texts))
+             (or (tel--text-mentions-p marks (list text))
+                 (tel--text-mentions-p marks texts)))
+  :by ((unfold tel--text-mentions-p) (simp)))
+
+(tel-theorem mentions-text-mark-cons
+    ((mark string) (marks (list string)) (texts (list string)))
+  :prop (iff (tel--text-mentions-p (cons mark marks) texts)
+             (or (tel--text-mentions-p (list mark) texts)
+                 (tel--text-mentions-p marks texts)))
+  :by ((unfold tel--text-mentions-p) (simp) (grind)))
+
 (defun tel-imports (program)
   "Return the import lines that PROGRAM needs."
   (delete-dups

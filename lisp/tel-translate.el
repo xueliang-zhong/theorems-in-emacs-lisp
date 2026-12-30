@@ -505,6 +505,15 @@ maps the Lean names of the arguments to what is known about them."
                (min 6 (length types)))
   :by ((unfold tel--argument-names) (grind)))
 
+(tel-theorem argument-names-empty ()
+  :prop (equal (tel--argument-names (the (list nat) nil)) nil)
+  :by ((unfold tel--argument-names) (simp)))
+
+(tel-theorem argument-names-nonempty ((types (list a)))
+  :types (a)
+  :prop (implies (consp types) :then (consp (tel--argument-names types)))
+  :by ((intro h) (have l :from (argument-names-length types)) (grind)))
+
 (defun tel--on-list (method f l env result form)
   "Translate the list function L.METHOD F in ENV; F returns RESULT.
 Return (LIST-TERM . FUNCTION-TERM) and blame FORM."

@@ -71,6 +71,17 @@ makes, which are run against Lean's."
           )
   :by ((unfold tel--regex-clamped) (simp) (omega)))
 
+(tel-theorem regex-clamped-start-within ((p (cons nat nat)) (string string))
+  :prop (<= (car (tel--regex-clamped p string)) (length string))
+  :by ((unfold tel--regex-clamped) (omega)))
+
+(tel-theorem regex-clamped-inside ((a nat) (b nat) (string string))
+  :prop (implies (and (<= a b) (<= b (length string)))
+                 :then (equal (tel--regex-clamped (cons a b) string)
+                              (cons a b)))
+  :by ((intro h) (obtain (hab hb) h)
+       (unfold tel--regex-clamped) (simp hab hb)))
+
 (defun tel--regex-group (data n string &optional _form)
   "Group N of DATA in STRING, as `match-string', or nil."
   (when-let* ((p (nth n data)))
