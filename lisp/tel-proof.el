@@ -33,6 +33,10 @@
   :prop (equal (tel--line-text 0 "x") "x")
   :by (simp tel--line-text))
 
+(tel-theorem line-text-two ()
+  :prop (equal (tel--line-text 2 "x") "  x")
+  :by (decide))
+
 (defmacro tel--line (form indent text &optional hint)
   "Return a proof line with TEXT at INDENT that comes from FORM."
   `(list (tel--line-text ,indent ,text)
