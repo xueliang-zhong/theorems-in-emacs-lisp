@@ -155,6 +155,8 @@ runs.
 | `(mutual-induction f)` | For functions that call each other |
 | `(by-cases h P (t T...) (nil T...))` | Whether P holds |
 | `(have h P :by PROOF)`, `(have h :from FACT)` | An intermediate fact |
+| `(have (h (x T)...) P :by PROOF)` | A local theorem with parameters; the proof starts with `x` already in scope |
+| `(loop-induction (f a ...) :invariant (lambda (p ...) P) CASE...)` | Prove `P` by `fun-induction` and apply it at the actual arguments `a`, keeping literals like `0` and `nil` |
 | `(obtain (x (h k)) FACT)` | Take a fact apart |
 | `(split (h T...) ...)`, `(unfold f :at h)`, `(generalize TERM x :as e)` | |
 | `(simp FACT...)`, `(rw FACT...)`, `(simpa ... :using FACT)`, `(simp-all)` | Rewrite; `(<- FACT)` goes backwards |

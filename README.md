@@ -289,9 +289,10 @@ misspelt name is reported at its position before Lean runs.
 | `(cases x CASE...)` | Case analysis on a variable or hypothesis; `(cases h)` when no case is possible |
 | `(cases (f x) :as h CASE...)` | Case analysis on a value; `h` is the equation |
 | `(by-cases h PROP (t T...) (nil T...))` | Distinguish whether PROP holds |
-| `(have h PROP :by PROOF)`, `(have h :from FACT)` | Prove or name an intermediate fact |
+| `(have h PROP :by PROOF)`, `(have h :from FACT)`, `(have (h (x T)...) PROP :by PROOF)` | Prove or name an intermediate fact; with parameters, a local theorem usable as `(h ...)` |
 | `(obtain (x (h k)) FACT)` | Take a fact apart; `(x nat)` gives a name a type |
-| `(fun-induction (f x) CASE...)`, `(fun-cases (f x) CASE...)` | Follow the recursion or the branches of `f`; a case `((x h ih) T...)` names the arguments that change, the conditions and the induction hypotheses |
+| `(fun-induction (f x) [:args (a ...)] CASE...)`, `(fun-cases (f x) CASE...)` | Follow the recursion or the branches of `f`; a case `((x h ih) T...)` names the arguments that change, the conditions and the induction hypotheses. `:args` adds arguments omitted after the function name |
+| `(loop-induction (f a ...) :invariant (lambda (p ...) P) CASE...)` | Prove `P` for every call by `fun-induction`, without generalizing the concrete initial arguments `a`, then apply it at `a`; `P` may imply what is left to prove |
 | `(mutual-induction f)` | For functions that call each other; see below |
 | `(simp FACT... :at h)`, `(simp-only ...)`, `(rw ...)` | Rewrite; `(<- FACT)` goes from right to left |
 | `(simpa FACT... :using FACT)`, `(simp-all FACT...)` | Simplify the goal and a fact, or everything |

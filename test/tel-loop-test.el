@@ -112,3 +112,44 @@
                                             (tel-program-items p)))))
       (should (member (list "rw [«count-up/while».eq_def n (0 : Nat)]") proofs))
       (should (member (list "unfold «count-up/while»" "try dsimp only") proofs)))))
+
+(ert-deftest tel-loop-induction-keeps-initial-arguments ()
+  "`loop-induction` proves an invariant by function induction on fresh
+variables and then applies it to the concrete initial arguments, so literals
+such as 0 are not generalized into the goal."
+  (let ((r (tel-check-program
+            (tel-test-read "
+\(defun count (n)
+  (let ((i 0))
+    (while (< i n) (setq i (1+ i)))
+    i))
+\(tel-declare count ((n nat)) nat
+  :loops ((while :termination-by (max 0 (- n i)))))
+\(tel-theorem count-correct ((n nat)) :prop (= (count n) n)
+  :by ((unfold count)
+       (loop-induction (count/while n 0)
+         :invariant (lambda (n i) (implies (<= i n) (= (count/while n i) n)))
+         ((i a x ih) (intro h) (apply ih) (omega))
+         ((i a) (intro h) (omega)))
+       (omega)))"))))
+    (should (equal (plist-get r :diagnostics) nil))
+    (should (equal (plist-get r :exit) 0))))
+
+(ert-deftest tel-loop-fun-induction-args-option ()
+  "`:args` adds the arguments omitted after the function name."
+  (let* ((p (tel-test-read
+             (concat
+              "(defun sum-to (n) (named-let add ((i 0) (acc 0)) "
+              "(if (> i n) acc (add (+ i 1) (+ acc i)))))\n"
+              "(tel-declare sum-to ((n nat)) nat :loops ((add ((i nat) (acc nat)) nat "
+              ":termination-by (max 0 (- (+ n 1) i)))))\n"
+              "(tel-theorem th ((n nat) (i nat) (acc nat)) "
+              ":prop (= (sum-to/add n i acc) (sum-to/add n i acc)) "
+              ":by (fun-induction (sum-to/add n) :args (i acc) "
+              "((i acc a) (rfl)) ((i acc a ih) (rfl))))\n")))
+         (item (car (last (tel-program-items p)))))
+    (should (equal (tel-program-errors p) nil))
+    (should (equal (mapcar (lambda (l) (string-trim (car l))) (tel-item-proof item))
+                   '("fun_induction «sum-to/add» n i acc with"
+                     "| case1 i_1 acc_1 a =>" "rfl"
+                     "| case2 i_1 acc_1 a ih =>" "rfl")))))

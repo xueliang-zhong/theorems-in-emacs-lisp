@@ -82,7 +82,11 @@ relation is used as a theorem that takes the rule's variables."
   (when-let* (((and form (symbolp form)))
               (symbol (bare-symbol form)))
     (if-let* ((local (cdr (assq symbol env))))
-        (list (if (eq (car local) 'proof) 'hypothesis 'variable) (cdr local))
+        (cond
+         ((eq (car local) 'proof) (list 'hypothesis (cdr local)))
+         ((and (consp (car local)) (eq (car (car local)) 'local-theorem))
+          (cl-list* 'theorem (cdr local) (cdr (car local))))
+         (t (list 'variable (cdr local))))
       (if-let* ((fn (cdr (assq symbol tel--functions))))
           (cons 'function (cons (tel-function-lean-name fn) fn))
         (if-let* ((theorem (cdr (assq symbol tel--theorem-facts))))
@@ -502,7 +506,9 @@ induction hypothesis follows each premise about RELATION."
               env)))))
 
 (cl-defun tel--have (form env indent)
-  "Translate the have FORM in ENV at INDENT."
+  "Translate the have FORM in ENV at INDENT.
+Besides (have [NAME] PROP :by PROOF) and (have [NAME] :from FACT),
+\(have (NAME (VAR TYPE)...) PROP :by PROOF) makes a local theorem."
   (pcase-let* ((`(,args . ,options) (tel--split-options (cdr form) '(:by :from)))
                (by (cdr (assq :by options)))
                (from (cddr (assq :from options)))
@@ -514,6 +520,40 @@ induction hypothesis follows each premise about RELATION."
           (cons (list (tel--line form indent
                                  (format "have %s := %s" bound (tel--fact from env))))
                 inner))))
+    ;; A local theorem with parameters: (have (aux (n nat)...) PROP :by PROOF).
+    (when (and (consp (car-safe args)) (symbolp (car (car args)))
+               (proper-list-p (cdr (car args)))
+               (cl-every (lambda (b)
+                           (and (consp b) (proper-list-p b) (= (length b) 2)
+                                (symbolp (car b))))
+                         (cdr (car args))))
+      (pcase-let* ((head (car args))
+                   (symbol (tel--check-local (car head)))
+                   (bindings (cdr head))
+                   (prop (cadr args)))
+        (unless (and (proper-list-p bindings) (proper-list-p args)
+                     (= (length args) 2) by (not from))
+          (tel--fail form "expected (have (NAME (VAR TYPE)...) PROP :by PROOF)"))
+        (pcase-let* ((`(,inner . ,binders) (tel--bind-args bindings env t))
+                     (arg-types (cl-loop for b in bindings
+                                         collect (car (cdr (assq (bare-symbol (car b)) inner)))))
+                     (names (cl-loop for b in bindings
+                                     collect (cddr (assq (bare-symbol (car b)) inner))))
+                     (text (tel--at (tel--prop prop inner) 0))
+                     (body (tel--tactics (tel--tactic-list (cdr by) (car by))
+                                         inner (+ indent 2)))
+                     (lean (tel--fresh symbol env))
+                     (outer (cons (cons symbol (cons (cons 'local-theorem arg-types) lean)) env)))
+          (cl-return-from tel--have
+            (cons (append
+                   (list (tel--line form indent
+                                    (format "have %s : %s%s := by"
+                                            lean (tel--binder-context binders) text)))
+                   (when names
+                     (list (tel--line form indent
+                                      (concat "  intro " (string-join names " ")))))
+                   body)
+                  outer)))))
     (unless (and (<= 1 (length args) 2) by (not from))
       (tel--fail form "expected (have [NAME] PROP :by PROOF) or (have [NAME] :from FACT)"))
     (let ((text (tel--at (tel--prop prop env) 0))
@@ -523,6 +563,93 @@ induction hypothesis follows each premise about RELATION."
                              (format "have %s : %s := by" (cdr bound) text))
                   body)
             (car bound)))))
+
+(defun tel--fun-induction-lines (form op name fn args cases env indent)
+  "Return proof lines for OP of the function NAME, whose struct is FN.
+ARGS are the call arguments, CASES its branches, at INDENT in ENV."
+  (let ((text (string-join
+               (cons (if (eq op 'fun-cases) "fun_cases" "fun_induction")
+                     (cons name (cl-loop for a in args for (_ . type) in (tel-function-args fn)
+                                         collect (tel--fact-argument a type env))))
+               " ")))
+    (if (null cases)
+        (list (tel--line form indent text))
+      ;; Lean calls the cases case1, case2 ..., in the order of the branches.
+      ;; Each names the arguments that change, then the conditions of its
+      ;; branch, then its induction hypotheses.
+      (cons (tel--line form indent (concat text " with"))
+            (cl-loop
+             for c in cases for i from 1
+             append (progn
+                      (unless (and (consp c) (proper-list-p c) (listp (car c)) (cdr c))
+                        (tel--fail (if c c form) "expected ((NAME...) TACTIC...), got %s"
+                                   (tel--show c)))
+                      (pcase-let ((`(,inner . ,names) (tel--introduce-all (car c) env)))
+                        (cons (tel--line c indent
+                                         (string-join `("|" ,(format "case%d" i) ,@names "=>")
+                                                      " "))
+                              (tel--tactics (cdr c) inner (+ indent 2))))))))))
+
+(defun tel--loop-induction (form env indent)
+  "Translate (loop-induction (F ARG...) :invariant (lambda PARAMS PROP) CASES...).
+It proves the invariant by functional induction on all arguments as variables
+of the theorem, then applies it to the actual initial arguments ARG, which
+are not generalized away."
+  (pcase form
+    (`(,_ ,(and call (pred consp)) :invariant (lambda ,params ,body) . ,cases)
+     (pcase-let* ((`(,f . ,args) call)
+                  (found (tel--lookup-fact f env))
+                  (fn (pcase found
+                        (`(function ,_ . ,fn) fn)
+                        (_ (tel--fail form "%s is not a declared function" (tel--show f))))))
+       (when (cdr (tel-function-group fn))
+         (tel--fail form "%s is mutually recursive; use (mutual-induction %s)"
+                    (tel--show f) (tel--show f)))
+       (unless (and (proper-list-p params) (proper-list-p args)
+                    (= (length params) (length (tel-function-args fn)))
+                    (= (length args) (length (tel-function-args fn))))
+         (tel--fail form "the invariant takes %d parameters and the call has %d arguments, but %s takes %d"
+                    (if (proper-list-p params) (length params) 0)
+                    (if (proper-list-p args) (length args) 0)
+                    (tel--show f) (length (tel-function-args fn))))
+       (when cases
+         (unless (proper-list-p cases)
+           (tel--fail form "expected cases after :invariant")))
+       (unless (cl-every (lambda (p) (and (symbolp p) p (not (keywordp (bare-symbol p)))))
+                         params)
+         (tel--fail form "the invariant parameters must be names"))
+       (when (/= (length params) (length (delete-dups (mapcar #'bare-symbol params))))
+         (tel--fail form "the invariant repeats a parameter name"))
+       ;; Bind fresh variables for all arguments, so `fun_induction` never
+       ;; generalizes a literal or an expression that occurs in the goal.
+       (let (inner names binders)
+         (cl-loop for p in params for (arg . type) in (tel-function-args fn)
+                  do (let* ((symbol (tel--check-local p))
+                            (lean (tel--fresh symbol inner)))
+                       (push (cons symbol (cons type lean)) inner)
+                       (push lean names)
+                       (push (format "(%s : %s)" lean (tel--lean-type type)) binders)))
+         (setq names (nreverse names) binders (nreverse binders))
+         (let* ((prop (tel--at (tel--prop body inner) 0))
+                (this (tel--fresh 'this env))
+                (line (lambda (text) (tel--line form indent text)))
+                (cases-lines (tel--fun-induction-lines
+                              form 'fun-induction (tel-function-lean-name fn) fn
+                              params cases inner indent))
+                (apply-args (cl-loop for a in args for (_ . type) in (tel-function-args fn)
+                                     collect (tel--fact-argument a type env))))
+           (cons (append
+                  (list (funcall line (format "have %s : %s%s := by"
+                                              this (tel--binder-context binders) prop))
+                        (funcall line (concat "  intro " (string-join names " "))))
+                  (mapcar (lambda (l)
+                            (pcase-let ((`(,text ,pos ,exact ,message ,hint) l))
+                              (list (concat "  " text) pos exact message hint)))
+                          cases-lines)
+                  (list (funcall line (format "apply %s %s" this (string-join apply-args " ")))))
+                 env)))))
+    (_ (tel--fail form
+                  "expected (loop-induction (F ARG...) :invariant (lambda PARAMS PROP) CASES...)"))))
 
 (defun tel--mutual-induction (form env indent)
   "Translate (mutual-induction F) in ENV at INDENT.
@@ -628,37 +755,26 @@ Return (LINES . ENV), with ENV as it is for the next tactic."
               (tel--simp-hint facts))))
       (`(simp-all . ,facts) (one (concat "simp_all" (tel--fact-list facts env t 'simp))
                                  (tel--simp-hint facts)))
-      (`(,(and op (or 'fun-induction 'fun-cases)) (,f . ,args) . ,cases)
-       (pcase (tel--lookup-fact f env)
-         ((and `(function ,_ . ,fn) (guard (cdr (tel-function-group fn))))
-          (tel--fail form "%s is mutually recursive; use (mutual-induction %s)"
-                     (tel--show f) (tel--show f)))
-         (`(function ,name . ,fn)
-          (tel--nargs (cons f args) (length (tel-function-args fn))
-                      (length (tel-function-args fn)))
-          (let ((text (string-join
-                       (cons (if (eq op 'fun-cases) "fun_cases" "fun_induction")
-                             (cons name (cl-loop for a in args for (_ . type) in (tel-function-args fn)
-                                                 collect (tel--fact-argument a type env))))
-                       " ")))
-            (if (null cases) (one text)
-              ;; Lean calls the cases case1, case2 ..., in the order of the
-              ;; branches.  Each names the arguments that change, then the
-              ;; conditions of its branch, then its induction hypotheses.
-              (cons (cons (tel--line form indent (concat text " with"))
-                          (cl-loop
-                           for c in cases for i from 1
-                           append (progn
-                                    (unless (and (consp c) (proper-list-p c) (listp (car c)) (cdr c))
-                                      (tel--fail (if c c form) "expected ((NAME...) TACTIC...), got %s"
-                                                 (tel--show c)))
-                                    (pcase-let ((`(,inner . ,names) (tel--introduce-all (car c) env)))
-                                      (cons (tel--line c indent
-                                                       (string-join `("|" ,(format "case%d" i) ,@names "=>")
-                                                                    " "))
-                                            (tel--tactics (cdr c) inner (+ indent 2)))))))
-                    env))))
-         (_ (tel--fail form "%s is not a declared function" (tel--show f)))))
+      (`(,(and op (or 'fun-induction 'fun-cases)) (,f . ,call-args) . ,rest)
+       (let (cases)
+         (if (and (consp rest) (symbolp (car rest))
+                  (eq (bare-symbol (car rest)) :args))
+             (let ((more (cadr rest)))
+               (setq cases (cddr rest))
+               (unless (and (proper-list-p more) (cddr rest))
+                 (tel--fail form ":args needs a list of arguments and cases"))
+               (setq call-args (append call-args more)))
+           (setq cases rest))
+         (pcase (tel--lookup-fact f env)
+           ((and `(function ,_ . ,fn) (guard (cdr (tel-function-group fn))))
+            (tel--fail form "%s is mutually recursive; use (mutual-induction %s)"
+                       (tel--show f) (tel--show f)))
+           (`(function ,name . ,fn)
+            (tel--nargs (cons f call-args) (length (tel-function-args fn))
+                        (length (tel-function-args fn)))
+            (cons (tel--fun-induction-lines form op name fn call-args cases env indent) env))
+           (_ (tel--fail form "%s is not a declared function" (tel--show f))))))
+      (`(loop-induction . ,_) (tel--loop-induction form env indent))
       (`(,(and op (or 'simp 'simp-only 'grind)) . ,args)
        (pcase-let* ((`(,facts . ,options)
                      (tel--split-options args (if (eq op 'grind) nil '(:at)))))

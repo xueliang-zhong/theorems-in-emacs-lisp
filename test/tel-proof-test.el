@@ -66,7 +66,13 @@ On failure return the error as a string."
          ("(fun-induction (my-len xs))" "fun_induction my_len xs")
          ("(fun-induction (my-len xs) ((xs e) (rfl)) ((xs e ih) (exact ih)))"
           "fun_induction my_len xs with" "| case1 xs_1 e =>" "  rfl" "| case2 xs_1 e ih =>" "  exact ih")
-         ("(lean \"intro h\n          exact h\")" "intro h" "exact h")))
+         ("(lean \"intro h\n          exact h\")" "intro h" "exact h")
+         ("((have (id (m nat)) (= m m) :by (rfl)) (exact (id n)))"
+          "have id : ∀ (m : Nat), m = m := by" "  intro m" "  rfl" "exact id n")
+         ("((have (add0 (m nat)) (= (+ m 0) m) :by (induction m (zero (rfl)) ((succ k ih) (simp) (rw ih)))) (exact (add0 n)))"
+          "have add0 : ∀ (m : Nat), m + 0 = m := by" "  intro m"
+          "  induction m with" "  | zero =>" "    rfl" "  | succ k ih =>"
+          "    simp" "    rw [ih]" "exact add0 n")))
     (should (equal (cons proof (tel-test-proof
                                 "((n nat) (xs (list nat)) (b bool))" proof))
                    (cons proof lines)))))
@@ -98,6 +104,11 @@ On failure return the error as a string."
          ("(cases (my-half -1) ((succ m) (rfl)))" "no cases are known for the type int")
          ("(have h (= n n) :by (rfl) :from h)" "expected (have")
          ("(fun-induction (half-pos n))" "not a declared function")
+         ("(loop-induction (my-len xs) :invariant (lambda (xs) t) ((xs e) (rfl)))"
+          "")
+         ("(loop-induction (my-len xs) :invariant (lambda (xs n) t) ((xs e) (rfl)))"
+          "the invariant takes 2 parameters")
+         ("(loop-induction (my-len xs))" "expected (loop-induction")
          ("(induction n (nil (rfl)))" "expected zero or succ")
          ("(induction n ((succ a b c) (rfl)))" "too many names")
          ("(cases b ((t x y) (rfl)))" "too many names")
@@ -164,3 +175,15 @@ On failure return the error as a string."
     (should (string-match-p "h : n < m\n⊢ n \\+ 1 ≤ m" (plist-get (car notes) :message)))))
 
 ;;; tel-proof-test.el ends here
+
+(ert-deftest tel-proof-local-theorem-with-parameters ()
+  "A parameterized `have` is a local theorem, with its parameters in scope
+for the proof and usable with arguments afterwards."
+  (let ((r (tel-check-program
+            (tel-test-read "(tel-theorem local-induction ((n nat))
+  :prop (= (+ n 1) (+ 1 n))
+  :by ((have (assoc-add (m nat)) (= (+ m 1) (+ 1 m))
+          :by ((induction m (zero (rfl)) ((succ k ih) (rw ih) (omega)))))
+       (exact (assoc-add n))))"))))
+    (should (equal (plist-get r :diagnostics) nil))
+    (should (equal (plist-get r :exit) 0))))
