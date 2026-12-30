@@ -82,6 +82,14 @@ The mutant has the two branches swapped; an `if' with one branch has none."
             (let ((end (save-excursion (forward-sexp) (1- (point)))))
               (down-list)
               (forward-sexp 3)           ; defun, the name, the arguments
+              (forward-comment (point-max))
+              (when (eq (char-after) ?\") ; skip the docstring
+                (forward-sexp 1)
+                (forward-comment (point-max)))
+              ;; Declarations are not executable code.
+              (while (looking-at "(\\(?:declare\\|interactive\\)\\(?:[ \t\n]\\|)\\)")
+                (forward-sexp 1)
+                (forward-comment (point-max)))
               (cons (point) end))
           (scan-error nil))))))
 

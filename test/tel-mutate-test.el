@@ -28,6 +28,21 @@
     (should (string-search "(if b 2 1)" (tel--mutant-source p (car (tel-mutants p 'pick)))))
     (should (equal (length (tel--spread (number-sequence 1 10) 3)) 3))))
 
+(ert-deftest tel-mutate-skips-function-declarations ()
+  "An inline declare or interactive form is never mutated."
+  (let* ((p (tel-test-read "(defun f (x)
+  \"Doc.\"
+  (declare (ftype (function (integer) integer)))
+  (interactive)
+  (if (< x 1) 0 x))
+(tel-declare f ((x int)) int)"))
+         (ms (tel-mutants p)))
+    (should (= (length ms) 4))
+    (dolist (m ms)
+      (let ((source (tel--mutant-source p m)))
+        (should (string-search "(declare (ftype (function (integer) integer)))" source))
+        (should (string-search "(interactive)" source))))))
+
 (ert-deftest tel-mutate-strings ()
   "Only strings that are compared with something are changed."
   (let ((p (tel-test-read "(defun f (s) \"Doc \\\"x\\\".\" (if (equal s \"a\") (concat s \"b\") \"c\"))
