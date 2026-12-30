@@ -111,6 +111,16 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
                (list 'ok nil (list "a.el")))
   :by (decide))
 
+(tel-theorem parse-unknown-option ()
+  :prop (equal (tel-cli--parse (list "-x") nil)
+               (list 'err "unknown option -x"))
+  :by (decide))
+
+(tel-theorem parse-missing-value ()
+  :prop (equal (tel-cli--parse (list "--seed") '(("--seed" . t)))
+               (list 'err "--seed needs a value"))
+  :by (decide))
+
 (defmacro tel-cli--with-parsed (form options files &rest body)
   "Bind OPTIONS and FILES from FORM, or signal a usage error."
   (declare (indent 3))
