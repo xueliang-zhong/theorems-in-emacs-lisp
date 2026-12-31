@@ -26,6 +26,39 @@ grind_pattern mul_le_mul_of_le_right => c ≤ b, a * b
 theorem mul_pos {a b : Nat} (ha : 0 < a) (hb : 0 < b) : 0 < a * b := Nat.mul_pos ha hb
 grind_pattern mul_pos => a * b
 
+/-! Products on `Int` have the same order facts, with an extra nonnegativity
+condition on the multiplier.  Without these, `grind` knows no bounds for
+signed products at all, since the Nat facts above do not apply. -/
+
+theorem int_mul_nonneg {a b : Int} (ha : 0 ≤ a) (hb : 0 ≤ b) : 0 ≤ a * b :=
+  Int.mul_nonneg ha hb
+grind_pattern int_mul_nonneg => a * b
+
+theorem int_mul_nonneg_of_nonpos {a b : Int} (ha : a ≤ 0) (hb : b ≤ 0) : 0 ≤ a * b :=
+  Int.mul_nonneg_of_nonpos_of_nonpos ha hb
+grind_pattern int_mul_nonneg_of_nonpos => a * b
+
+theorem int_mul_pos {a b : Int} (ha : 0 < a) (hb : 0 < b) : 0 < a * b :=
+  Int.mul_pos ha hb
+grind_pattern int_mul_pos => a * b
+
+theorem int_sq_nonneg (a : Int) : 0 ≤ a * a := by
+  by_cases h : a ≤ 0
+  · exact Int.mul_nonneg_of_nonpos_of_nonpos h h
+  · have h' : 0 ≤ a := by omega
+    exact Int.mul_nonneg h' h'
+grind_pattern int_sq_nonneg => a * a
+
+theorem int_mul_le_mul_of_le_left {c a : Int} (b : Int) (hb : 0 ≤ b) (h : c ≤ a) :
+    c * b ≤ a * b :=
+  Int.mul_le_mul_of_nonneg_right h hb
+grind_pattern int_mul_le_mul_of_le_left => c ≤ a, a * b
+
+theorem int_mul_le_mul_of_le_right {c b : Int} (a : Int) (ha : 0 ≤ a) (h : c ≤ b) :
+    a * c ≤ a * b :=
+  Int.mul_le_mul_of_nonneg_left h ha
+grind_pattern int_mul_le_mul_of_le_right => c ≤ b, a * b
+
 theorem mul_div_left {a b : Nat} (h : 0 < a) : a * b / a = b := Nat.mul_div_cancel_left b h
 grind_pattern mul_div_left => a * b / a
 

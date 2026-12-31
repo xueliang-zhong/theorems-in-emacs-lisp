@@ -3,6 +3,17 @@
 (require 'tel-test-util)
 (require 'tel-diff)
 
+(ert-deftest tel-arith-int-products ()
+  "Signed products have their order facts in `(grind *)` too."
+  (let ((r (tel-check-program (tel-test-read "
+\(tel-theorem sq ((x int)) :prop (<= 0 (* x x)) :by (grind *))
+\(tel-theorem mono ((a int) (b int) (c int))
+  :prop (implies (<= 0 c) (<= a b) :then (<= (* a c) (* b c))) :by (grind *))
+\(tel-theorem nonneg ((a int) (b int))
+  :prop (implies (<= 0 a) (<= 0 b) :then (<= 0 (* a b))) :by (grind *))"))))
+    (should (equal (plist-get r :diagnostics) nil))
+    (should (equal (plist-get r :exit) 0))))
+
 (ert-deftest tel-arith-gcd-agrees-with-emacs ()
   (let ((p (tel-test-read "
 \(defun g (a b c) (list (cl-gcd a b) (cl-gcd a b c) (cl-gcd b 0)))

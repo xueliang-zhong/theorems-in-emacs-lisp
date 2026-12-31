@@ -319,6 +319,9 @@ Lean.  If NESTED, the text can be used as an argument."
 (defconst tel--fact-bundles
   '((mod (Tel.Arith.emod_bounds Tel.Arith.fmod_emod) (Tel.Arith.fmod_emod))
     (* (Tel.Arith.mul_le_mul_of_le_left Tel.Arith.mul_le_mul_of_le_right Tel.Arith.mul_pos
+        Tel.Arith.int_mul_nonneg Tel.Arith.int_mul_nonneg_of_nonpos
+        Tel.Arith.int_mul_pos Tel.Arith.int_sq_nonneg
+        Tel.Arith.int_mul_le_mul_of_le_left Tel.Arith.int_mul_le_mul_of_le_right
         Tel.Arith.mul_add Tel.Arith.add_mul Tel.Arith.mul_sub_left_distrib)
        nil)
     (/ (Tel.Arith.mul_div_left Tel.Arith.mul_div_right Tel.Arith.div_lt Tel.Arith.div_le
