@@ -128,13 +128,13 @@ these properties of lists, which can be used in `:requires` too:
 
 | Property | Meaning |
 |---|---|
-| `(distinct-p XS)` | No element occurs twice |
-| `(sorted-p #'<= XS)` | Each element is `<=` every later one; any relation will do |
-| `(permutation-p XS YS)` | The same elements, equally often |
-| `(prefix-p XS YS)`, `(suffix-p XS YS)` | XS is how YS begins, or ends |
-| `(subsequence-p XS YS)` | XS is YS with some elements left out |
+| `(tel-nodup-p XS)` | No element occurs twice |
+| `(tel-sorted-p #'<= XS)` | Each element is `<=` every later one; any relation will do |
+| `(tel-permutation-p XS YS)` | The same elements, equally often |
+| `(tel-prefix-p XS YS)`, `(tel-suffix-p XS YS)` | XS is how YS begins, or ends |
+| `(tel-subsequence-p XS YS)` | XS is YS with some elements left out |
 
-The name of a property is also a fact: `(grind sorted-p permutation-p)` lets a
+The name of a property is also a fact: `(grind tel-sorted-p tel-permutation-p)` lets a
 proof use what is known about them. So do the names of operations whose facts are
 not linear: `(grind divides)` knows about divisibility and Euclid's lemma,
 `(grind cl-gcd)` about the greatest common divisor, `(grind *)` about bounds on

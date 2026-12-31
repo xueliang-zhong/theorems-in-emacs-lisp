@@ -72,14 +72,14 @@
           (grind)))))
 
 (tel-theorem queens-safe-distinct ((qs (list nat)))
-  :prop (implies (queens-safe qs) :then (distinct-p qs))
+  :prop (implies (queens-safe qs) :then (tel-nodup-p qs))
   :by ((intro h)
        (induction qs
          (nil (grind))
          ((cons x xs ih)
           (simp (queens-safe (cons x xs)) :at h)
           (have nf (not (member x xs)) :by (grind queens-fits-not-member))
-          (grind distinct-p)))))
+          (grind tel-nodup-p)))))
 
 (tel-theorem queens-below-member ((n nat) (qs (list nat)) (x nat))
   :prop (implies (queens-below n qs) (member x qs) :then (< x n))
@@ -224,7 +224,7 @@
        (grind)))
 
 (tel-theorem queens-solution-distinct ((n nat) (qs (list nat)))
-  :prop (implies (queens-solution-p n qs) :then (distinct-p qs))
+  :prop (implies (queens-solution-p n qs) :then (tel-nodup-p qs))
   :by ((intro h)
        (simp queens-solution-p :at h)
        (grind queens-safe-distinct)))

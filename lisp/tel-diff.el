@@ -175,32 +175,11 @@ They work like those of `cl-defstruct', which would define them globally."
                                    (if (eq (type-of x) ',name) (aref x ,i)
                                      (signal 'wrong-type-argument (list ',name x)))))))))
 
-(defconst tel--property-functions
-  '((distinct-p (xs) (equal (length xs) (length (seq-uniq xs))))
-    (sorted-p (r xs) (cl-loop for (x . rest) on xs
-                              always (cl-every (lambda (y) (funcall r x y)) rest)))
-    (permutation-p (xs ys)
-                   (and (= (length xs) (length ys))
-                        (cl-every (lambda (x) (= (cl-count x xs :test #'equal)
-                                                 (cl-count x ys :test #'equal)))
-                                  xs)))
-    (prefix-p (xs ys) (and (<= (length xs) (length ys)) (equal xs (take (length xs) ys))))
-    (suffix-p (xs ys) (and (<= (length xs) (length ys))
-                           (equal xs (nthcdr (- (length ys) (length xs)) ys))))
-    (subsequence-p (xs ys) (progn (while (and xs ys)
-                                    (when (equal (car xs) (car ys)) (pop xs))
-                                    (pop ys))
-                                  (null xs))))
-  "The list properties as `cl-labels' bindings, to test :requires with.")
-
 (defun tel--closures (items &optional types)
   "Return an alist of (NAME FUNCTION REQUIRES) for ITEMS, which use TYPES.
 The functions see each other but do not replace anything in Emacs."
   (eval `(cl-labels
-             ,(append (cl-remove-if (lambda (f) (assq (car f) (mapcar (lambda (i) (list (tel-item-name i)))
-                                                                      items)))
-                                    tel--property-functions)
-                      (tel--struct-definitions types)
+             ,(append (tel--struct-definitions types)
                       (mapcar (lambda (i) (cons (tel-item-name i) (tel-item-definition i)))
                               items))
            (list ,@(mapcar

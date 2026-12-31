@@ -99,7 +99,7 @@
                                   :completed (append (queue-completed s) (list job)) :dropped (queue-dropped s)
                                   :enqueued (queue-enqueued s) :entry (queue-entry s)))))
 \(tel-relation reachable ((s queue))
-  (init ((all (list nat))) (distinct-p all) (reachable (initial all)))
+  (init ((all (list nat))) (tel-nodup-p all) (reachable (initial all)))
   (later ((s queue) (u queue) (l label)) (reachable s) (step l s u) :then (reachable u)))
 \(tel-theorem step-exclusive ((l label) (s queue) (u queue))
   :prop (implies (exclusive s) (step l s u) (exclusive u))

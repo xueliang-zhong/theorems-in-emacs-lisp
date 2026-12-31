@@ -196,7 +196,7 @@ stands for the definition of `f` there, or one of these names:
 | Name | Brings |
 |---|---|
 | a declared function, `my-sum` | its definition |
-| `distinct-p`, `sorted-p`, `permutation-p`, `prefix-p`, `suffix-p`, `subsequence-p` | what is known of these list properties |
+| `tel-nodup-p`, `tel-sorted-p`, `tel-permutation-p`, `tel-prefix-p`, `tel-suffix-p`, `tel-subsequence-p` | what is known of these list properties |
 | `divides`, `cl-gcd` | divisibility, Euclid's lemma, gcd |
 | `*`, `/`, `%`, `mod` | bounds on products, quotients, remainders; `mod` of an int is in [0, n) for n > 0 |
 

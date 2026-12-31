@@ -106,30 +106,30 @@ FMT and ARGS describe the failure to the user."
 ;; and in :requires.  A function of the file with the same name wins.
 
 (defconst tel--properties
-  '((distinct-p 1 "%s.Nodup"
+  '((tel-nodup-p 1 "%s.Nodup"
                 (List.nodup_cons List.nodup_append List.nodup_nil)
                 (List.Nodup.sublist List.filter_sublist)
                 (List.nodup_cons List.nodup_append))
-    (sorted-p 2 nil
+    (tel-sorted-p 2 nil
               (List.pairwise_cons List.pairwise_append List.Pairwise.nil)
               (List.Pairwise.sublist List.filter_sublist)
               (List.pairwise_cons List.pairwise_append))
-    (permutation-p 2 "%s.Perm %s"
+    (tel-permutation-p 2 "%s.Perm %s"
                    (List.Perm.mem_iff List.Perm.length_eq List.Perm.nodup_iff)
                    (List.Perm.trans List.Perm.cons List.Perm.swap List.Perm.refl List.Perm.symm
                     List.perm_append_comm List.reverse_perm))
-    (prefix-p 2 "%s <+: %s"
+    (tel-prefix-p 2 "%s <+: %s"
               (List.IsPrefix.length_le List.IsPrefix)
               (List.IsPrefix.trans List.prefix_append List.take_prefix))
-    (suffix-p 2 "%s <:+ %s"
+    (tel-suffix-p 2 "%s <:+ %s"
               (List.IsSuffix.length_le List.IsSuffix)
               (List.IsSuffix.trans List.suffix_append List.drop_suffix))
-    (subsequence-p 2 "%s.Sublist %s"
+    (tel-subsequence-p 2 "%s.Sublist %s"
                    (List.Sublist.length_le)
                    (List.Sublist.trans List.Sublist.refl List.filter_sublist
                     List.take_sublist List.drop_sublist)))
   "List properties as (NAME ARGS LEAN CONSEQUENCES REASONS SIMP-FACTS).
-LEAN is a format for the arguments, except for `sorted-p', whose first
+LEAN is a format for the arguments, except for `tel-sorted-p', whose first
 argument is a relation.  CONSEQUENCES say what the property implies,
 REASONS how it comes about; the latter can lead `grind' far astray.")
 
@@ -2058,7 +2058,7 @@ ASSUME maps a proposition to what the later ones may take for granted."
     (tel--fail form "%s can only be used in a statement or in :requires"
                (tel--show (car form))))
   (tel--nargs form (nth 1 property) (nth 1 property))
-  (if (eq (car property) 'sorted-p)
+  (if (eq (car property) 'tel-sorted-p)
       (let* ((l (tel--ascribe (tel--list-arg (nth 2 form) env)))
              (elem (tel--elem (tel-term-type l)))
              (relation (tel--function (nth 1 form) env (list elem elem) 'prop)))

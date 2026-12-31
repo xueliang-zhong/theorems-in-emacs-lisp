@@ -14,6 +14,8 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'seq)
+(require 'subr-x)
 
 (cl-defstruct (tel-rat-value (:constructor tel--rat-make (num den)) (:copier nil))
   num den)
@@ -128,6 +130,39 @@ A zero denominator gives zero, as Lean's `mkRat` does."
 (defun rat-ne (x y)
   "Return non-nil if rational X differs from rational Y."
   (not (rat-eq x y)))
+
+(defun tel-nodup-p (xs)
+  "Return non-nil if the list XS has no duplicate elements."
+  (equal (length xs) (length (seq-uniq xs))))
+
+(defun tel-sorted-p (r xs)
+  "Return non-nil if relation R holds for every earlier-later pair in XS."
+  (cl-loop for (x . rest) on xs
+           always (cl-every (lambda (y) (funcall r x y)) rest)))
+
+(defun tel-permutation-p (xs ys)
+  "Return non-nil if XS and YS have the same elements equally often."
+  (and (= (length xs) (length ys))
+       (cl-every (lambda (x) (= (cl-count x xs :test #'equal)
+                                (cl-count x ys :test #'equal)))
+                 xs)))
+
+(defun tel-prefix-p (xs ys)
+  "Return non-nil if the list XS is a prefix of the list YS."
+  (and (<= (length xs) (length ys))
+       (equal xs (take (length xs) ys))))
+
+(defun tel-suffix-p (xs ys)
+  "Return non-nil if the list XS is a suffix of the list YS."
+  (and (<= (length xs) (length ys))
+       (equal xs (nthcdr (- (length ys) (length xs)) ys))))
+
+(defun tel-subsequence-p (xs ys)
+  "Return non-nil if XS is YS with some elements left out."
+  (progn (while (and xs ys)
+           (when (equal (car xs) (car ys)) (pop xs))
+           (pop ys))
+         (null xs)))
 
 (defconst tel--bin
   (expand-file-name "../bin/tel"
