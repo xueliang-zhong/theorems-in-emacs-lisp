@@ -75,7 +75,7 @@ SAMPLE greater than 1, only every SAMPLE-th theorem is checked."
 (defun tel-bench--mode-label (mode)
   "Return the mode description shown in the report."
   (if (equal mode "A") "A, isolated" "B, full rebuild"))
-(tel-declare tel-bench--mode-label ((mode string)) string)
+(tel-declare tel-bench--mode-label ((mode string)) :returns string)
 
 (tel-theorem mode-label-iff ((mode string))
   :prop (iff (equal (tel-bench--mode-label mode) "A, isolated")
@@ -90,7 +90,7 @@ SAMPLE greater than 1, only every SAMPLE-th theorem is checked."
   "Return the selection description for SAMPLE."
   (if (= 1 sample) "every theorem"
     (format "a sample, one theorem in %d" sample)))
-(tel-declare tel-bench--selection-label ((sample nat)) string)
+(tel-declare tel-bench--selection-label ((sample nat)) :returns string)
 
 (tel-theorem selection-label-examples ((sample nat))
   :prop (and (equal (tel-bench--selection-label 1) "every theorem")
@@ -110,7 +110,7 @@ SAMPLE greater than 1, only every SAMPLE-th theorem is checked."
       (cons (car counts) (tel-bench--count-category category (cdr counts))))))
 (tel-declare tel-bench--count-category
   ((category string) (counts (list (cons string nat))))
-  (list (cons string nat))
+  :returns (list (cons string nat))
   :termination-by (length counts))
 
 (defun tel-bench--count-categories (categories counts)
@@ -120,7 +120,7 @@ SAMPLE greater than 1, only every SAMPLE-th theorem is checked."
                                  (tel-bench--count-category (car categories) counts))))
 (tel-declare tel-bench--count-categories
   ((categories (list string)) (counts (list (cons string nat))))
-  (list (cons string nat))
+  :returns (list (cons string nat))
   :termination-by (length categories))
 
 (defun tel-bench--insert-count (entry counts)
@@ -131,7 +131,7 @@ SAMPLE greater than 1, only every SAMPLE-th theorem is checked."
       (cons (car counts) (tel-bench--insert-count entry (cdr counts))))))
 (tel-declare tel-bench--insert-count
   ((entry (cons string nat)) (counts (list (cons string nat))))
-  (list (cons string nat))
+  :returns (list (cons string nat))
   :termination-by (length counts))
 
 (defun tel-bench--sort-counts (counts)
@@ -139,14 +139,14 @@ SAMPLE greater than 1, only every SAMPLE-th theorem is checked."
   (if (null counts) nil
     (tel-bench--insert-count (car counts) (tel-bench--sort-counts (cdr counts)))))
 (tel-declare tel-bench--sort-counts
-  ((counts (list (cons string nat)))) (list (cons string nat))
+  ((counts (list (cons string nat)))) :returns (list (cons string nat))
   :termination-by (length counts))
 
 (defun tel-bench--categories (categories)
   "Return an alist of (CATEGORY . COUNT) for CATEGORIES, largest first."
   (tel-bench--sort-counts (tel-bench--count-categories categories nil)))
 (tel-declare tel-bench--categories ((categories (list string)))
-  (list (cons string nat)))
+  :returns (list (cons string nat)))
 
 (tel-theorem categories-empty ()
   :prop (null (tel-bench--categories nil))

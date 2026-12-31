@@ -5,13 +5,13 @@
 
 (defconst tel-test-using "
 \(defun least-factor-from (d n) (cond ((>= d n) n) ((= (% n d) 0) d) (t (least-factor-from (+ d 1) n))))
-\(tel-declare least-factor-from ((d nat) (n nat)) nat :requires (> d 0) :termination-by (max 0 (- n d)))
+\(tel-declare least-factor-from ((d nat) (n nat)) :returns nat :requires (> d 0) :termination-by (max 0 (- n d)))
 \(tel-theorem at-least ((d nat) (n nat)) :prop (implies (<= 2 d) (<= 2 n) (<= 2 (least-factor-from d n)))
   :by ((fun-induction (least-factor-from d n)) (all-goals (grind))))
 \(defun count-factors (n) (if (<= n 1) 0 (+ 1 (count-factors (/ n (least-factor-from 2 n))))))
-\(tel-declare count-factors ((n nat)) nat :termination-by n :using ((at-least 2 n)))
+\(tel-declare count-factors ((n nat)) :returns nat :termination-by n :using ((at-least 2 n)))
 \(defun lam (n) (if (= (% (count-factors n) 2) 0) 1 -1))
-\(tel-declare lam ((n nat)) int)"
+\(tel-declare lam ((n nat)) :returns int)"
   "A recursion that is safe because of a theorem.")
 
 (ert-deftest tel-using-check ()
@@ -35,6 +35,6 @@
 
 (ert-deftest tel-using-rejections ()
   (should (string-match-p ":using needs a list of facts"
-                          (nth 2 (car (tel-test-errors "(defun f (n) n) (tel-declare f ((n nat)) nat :using nil)"))))))
+                          (nth 2 (car (tel-test-errors "(defun f (n) n) (tel-declare f ((n nat)) :returns nat :using nil)"))))))
 
 ;;; tel-using-test.el ends here

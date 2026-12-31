@@ -8,8 +8,8 @@
   \"Return X, but no less than LO and no more than HI; \\\"<\\\" here is text.\"
   ;; a comment with + and 1
   (cond ((< x lo) lo) ((> x hi) hi) (t x)))
-\(tel-declare clamp ((x int) (lo int) (hi int)) int)
-\(defun pick (b) (if b 1 2)) (tel-declare pick ((b bool)) nat)
+\(tel-declare clamp ((x int) (lo int) (hi int)) :returns int)
+\(defun pick (b) (if b 1 2)) (tel-declare pick ((b bool)) :returns nat)
 \(tel-theorem clamp-in-range ((x int) (lo int) (hi int))
   :prop (implies (<= lo hi) (and (<= lo (clamp x lo hi)) (<= (clamp x lo hi) hi)))
   :by ((intro h) (unfold clamp) (split (a (omega)) (b (split (c (omega)) (d (omega)))))))"
@@ -35,7 +35,7 @@
   (declare (ftype (function (integer) integer)))
   (interactive)
   (if (< x 1) 0 x))
-(tel-declare f ((x int)) int)"))
+(tel-declare f ((x int)) :returns int)"))
          (ms (tel-mutants p)))
     (should (= (length ms) 4))
     (dolist (m ms)
@@ -46,7 +46,7 @@
 (ert-deftest tel-mutate-strings ()
   "Only strings that are compared with something are changed."
   (let ((p (tel-test-read "(defun f (s) \"Doc \\\"x\\\".\" (if (equal s \"a\") (concat s \"b\") \"c\"))
-\(tel-declare f ((s string)) string)")))
+\(tel-declare f ((s string)) :returns string)")))
     (should (equal (mapcar #'tel-mutant-description (tel-mutants p))
                    '("\"a\" changed to \"a-\"" "the branches of if swapped")))))
 

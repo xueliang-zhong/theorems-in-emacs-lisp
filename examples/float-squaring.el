@@ -41,7 +41,7 @@ binary32 rounding inside one binade, with STEP the ulp in that scale."
           ((> twice step) (* (+ q 1) step))
           ((= (% q 2) 0) (* q step))
           (t (* (+ q 1) step)))))
-(tel-declare float32-round ((x nat) (step nat)) nat
+(tel-declare float32-round ((x nat) (step nat)) :returns nat
   :requires (> step 0))
 
 (defun rn-f (a)
@@ -49,7 +49,7 @@ binary32 rounding inside one binade, with STEP the ulp in that scale."
 The result is in the scale 2^-90."
   ;; Near 1e-12, ulp is 2^-63 = 2^27 in the scale 2^-90.
   (float32-round (* a a) 134217728))
-(tel-declare rn-f ((a nat)) nat)
+(tel-declare rn-f ((a nat)) :returns nat)
 
 (defun f-rn (a)
   "Model f(round(x)) for x = A / 2^45 and f(x) = x^2.
@@ -58,7 +58,7 @@ scale 2^-45.  Then square that binary32 value and round the product in
 the scale 2^-90."
   (let ((theta (float32-round a 4)))
     (float32-round (* theta theta) 134217728)))
-(tel-declare f-rn ((a nat)) nat)
+(tel-declare f-rn ((a nat)) :returns nat)
 
 ;; The main counterexample: rounding before and after squaring differ.
 (tel-theorem rounding-squaring-does-not-commute ()

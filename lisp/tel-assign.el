@@ -62,7 +62,7 @@ makes, which are run against Lean's."
   (let* ((end (min (cdr p) (length string))) (begin (min (car p) end)))
     (cons begin end)))
 (tel-declare tel--regex-clamped
-  ((p (cons nat nat)) (string string)) (cons nat nat))
+  ((p (cons nat nat)) (string string)) :returns (cons nat nat))
 
 (tel-theorem regex-clamped-bounds ((p (cons nat nat)) (string string))
   :prop (let ((bounds (tel--regex-clamped p string)))
@@ -764,7 +764,7 @@ where the list cannot escape."
 
 (defun tel--st-locals (form)
   "Return the alist of (VAR . TYPE) that :locals in the tel-declare FORM gives."
-  (let ((spec (plist-get (nthcdr 4 form) :locals)))
+  (let ((spec (plist-get (nthcdr 3 form) :locals)))
     (unless (proper-list-p spec) (tel--fail form ":locals needs ((VAR TYPE)...)"))
     (mapcar (lambda (e)
               (pcase e
@@ -835,7 +835,7 @@ that may change the match data."
            ;; change it are statements, so that their order is kept.
            (and (tel--st-reads-match-p body)
                 (append tel--match-readers tel--match-clobbers clobbers))))
-    (when (or (tel--statement-p body) (plist-member (nthcdr 4 declare) :locals))
+    (when (or (tel--statement-p body) (plist-member (nthcdr 3 declare) :locals))
       (let* ((args (and (proper-list-p (nth 2 declare)) (nth 2 declare)))
              (arg-types (mapcar (lambda (a) (cons (bare-symbol (car a)) (tel--bare (cadr a))))
                                 (cl-remove-if-not #'consp args)))
@@ -847,7 +847,7 @@ that may change the match data."
                        :types (append locals arg-types)
                        :declared locals
                        :fixed (cl-set-difference scope (tel--st-assigned body))
-                       :result (tel--bare (nth 3 declare))
+                       :result (tel--bare (plist-get (nthcdr 3 declare) :returns))
                        :names (append scope (cl-set-difference symbols tel--statement-heads))
                        :fresh-lists (tel--st-fresh-lists
                                      (cons 'progn body)
@@ -855,7 +855,7 @@ that may change the match data."
                                                         scope))
                        :where declare))
              (new (tel--st-annotate (tel--st `(progn ,@body) #'identity scope) locals))
-             (user (plist-get (nthcdr 4 declare) :loops)))
+             (user (plist-get (nthcdr 3 declare) :loops)))
         (cons new
               (mapcar (lambda (l)
                         (pcase-let ((`(,name ,vars ,_) l))

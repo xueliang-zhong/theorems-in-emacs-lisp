@@ -13,14 +13,14 @@
   (pcase tr
     ('leaf 1)
     (`(node ,l ,r) (+ (tree-leaves l) (tree-leaves r)))))
-(tel-declare tree-leaves ((tr binary-tree)) nat)
+(tel-declare tree-leaves ((tr binary-tree)) :returns nat)
 
 (defun tree-internal (tr)
   "Return the number of internal nodes in TR."
   (pcase tr
     ('leaf 0)
     (`(node ,l ,r) (+ 1 (tree-internal l) (tree-internal r)))))
-(tel-declare tree-internal ((tr binary-tree)) nat)
+(tel-declare tree-internal ((tr binary-tree)) :returns nat)
 
 (tel-theorem full-binary-tree-leaves ((tr binary-tree))
   :prop (= (tree-leaves tr) (+ 1 (tree-internal tr)))

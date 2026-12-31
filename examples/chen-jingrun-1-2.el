@@ -30,7 +30,7 @@ Trial division stops at the square root."
           ((= (% n d) 0) d)
           (t (next (+ d 1))))))
 
-(tel-declare chen-least-factor ((n nat)) nat
+(tel-declare chen-least-factor ((n nat)) :returns nat
   :loops ((next ((d nat)) nat :requires (> d 0) :termination-by (max 0 (- n d)))))
 
 (tel-theorem chen-no-factor-past-the-root ((d nat) (n nat) (e nat))
@@ -92,7 +92,7 @@ Trial division stops at the square root."
 
 (defun chen-prime-p (p)
   (and (<= 2 p) (= (chen-least-factor p) p)))
-(tel-declare chen-prime-p ((p nat)) bool)
+(tel-declare chen-prime-p ((p nat)) :returns bool)
 
 ;;;; Omega and lambda
 
@@ -102,7 +102,7 @@ Trial division stops at the square root."
       0
     (+ 1 (chen-omega-count (/ n (chen-least-factor n))))))
 
-(tel-declare chen-omega-count ((n nat)) nat
+(tel-declare chen-omega-count ((n nat)) :returns nat
   :termination-by n
   :using ((chen-least-factor-at-least-two n)))
 
@@ -124,17 +124,17 @@ Trial division stops at the square root."
 (defun chen-almost-prime-p (m)
   "Return t if M is a product of one or two primes."
   (and (<= 2 m) (<= (chen-omega-count m) 2)))
-(tel-declare chen-almost-prime-p ((m nat)) bool)
+(tel-declare chen-almost-prime-p ((m nat)) :returns bool)
 
 (defun chen-split-p (n p m)
   "Return t if N = P + M, P is prime and M has at most two prime factors."
   (and (= (+ p m) n) (chen-prime-p p) (chen-almost-prime-p m)))
-(tel-declare chen-split-p ((n nat) (p nat) (m nat)) bool)
+(tel-declare chen-split-p ((n nat) (p nat) (m nat)) :returns bool)
 
 (defun chen-goldbach-p (n p q)
   "Return t if N = P + Q with P and Q both prime."
   (and (= (+ p q) n) (chen-prime-p p) (chen-prime-p q)))
-(tel-declare chen-goldbach-p ((n nat) (p nat) (q nat)) bool)
+(tel-declare chen-goldbach-p ((n nat) (p nat) (q nat)) :returns bool)
 
 (tel-theorem chen-from-goldbach ((n nat) (p nat) (q nat))
   :prop (implies (chen-goldbach-p n p q)
@@ -156,7 +156,7 @@ Trial division stops at the square root."
     (cond ((>= p n) nil)
           ((and (chen-prime-p p) (chen-almost-prime-p (- n p))) t)
           (t (next (+ p 1))))))
-(tel-declare chen-has-split ((n nat)) bool
+(tel-declare chen-has-split ((n nat)) :returns bool
   :loops ((next ((p nat)) bool :termination-by (max 0 (- n p)))))
 
 (defun chen-all-split (n)
@@ -165,7 +165,7 @@ Trial division stops at the square root."
     (cond ((> m n) t)
           ((and (= (% m 2) 0) (not (chen-has-split m))) nil)
           (t (next (+ m 1))))))
-(tel-declare chen-all-split ((n nat)) bool
+(tel-declare chen-all-split ((n nat)) :returns bool
   :loops ((next ((m nat)) bool :termination-by (max 0 (- (+ n 1) m)))))
 
 (tel-theorem chen-has-split-sound ((n nat) (p nat))

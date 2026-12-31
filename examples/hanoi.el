@@ -11,14 +11,14 @@
   (if (= n 0)
       0
     (+ 1 (* 2 (hanoi-moves (- n 1))))))
-(tel-declare hanoi-moves ((n nat)) nat :termination-by n)
+(tel-declare hanoi-moves ((n nat)) :returns nat :termination-by n)
 
 (defun power-of-two (n)
   "Return 2^N without using subtraction."
   (if (= n 0)
       1
     (* 2 (power-of-two (- n 1)))))
-(tel-declare power-of-two ((n nat)) nat :termination-by n)
+(tel-declare power-of-two ((n nat)) :returns nat :termination-by n)
 
 (tel-theorem hanoi-moves-formula ((n nat))
   :prop (= (+ (hanoi-moves n) 1) (power-of-two n))

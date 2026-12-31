@@ -8,12 +8,12 @@
   \"Return the least divisor of N from 2 on, or N.\"
   (named-let next ((d 2))
     (cond ((>= d n) n) ((> (* d d) n) n) ((= (% n d) 0) d) (t (next (+ d 1))))))
-\(tel-declare least-factor ((n nat)) nat
+\(tel-declare least-factor ((n nat)) :returns nat
   :loops ((next ((d nat)) nat :requires (> d 0) :termination-by (max 0 (- n d)))))
 \(defun sum-to (n)
   (named-let add ((i 0) (acc 0))
     (if (> i n) acc (add (+ i 1) (+ acc i)))))
-\(tel-declare sum-to ((n nat)) nat
+\(tel-declare sum-to ((n nat)) :returns nat
   :loops ((add ((i nat) (acc nat)) nat :termination-by (max 0 (- (+ n 1) i)))))"
   "Functions that loop with named-let.")
 
@@ -61,13 +61,13 @@
 (ert-deftest tel-loop-rejections ()
   (pcase-dolist
       (`(,text ,message)
-       '(("(defun f (n) (named-let l ((i 0)) i)) (tel-declare f ((n nat)) nat)" "named-let is not supported")
-         ("(defun f (n) n) (tel-declare f ((n nat)) nat :loops ((l ((i nat)) nat)))" "f has no named-let l")
-         ("(defun f (n) (named-let l ((i 0)) i)) (tel-declare f ((n nat)) nat :loops ((l ((j nat)) nat)))"
+       '(("(defun f (n) (named-let l ((i 0)) i)) (tel-declare f ((n nat)) :returns nat)" "named-let is not supported")
+         ("(defun f (n) n) (tel-declare f ((n nat)) :returns nat :loops ((l ((i nat)) nat)))" "f has no named-let l")
+         ("(defun f (n) (named-let l ((i 0)) i)) (tel-declare f ((n nat)) :returns nat :loops ((l ((j nat)) nat)))"
           "the variables of named-let l differ")
-         ("(defun f (n) (named-let l ((i 0)) (l (+ i 1)))) (tel-declare f ((n nat)) nat :loops ((l ((i nat)) nat)))"
+         ("(defun f (n) (named-let l ((i 0)) (l (+ i 1)))) (tel-declare f ((n nat)) :returns nat :loops ((l ((i nat)) nat)))"
           "")
-         ("(defun f (n) (named-let l ((i 0)) i)) (tel-declare f ((n nat)) nat :loops (l))" ":loops needs")))
+         ("(defun f (n) (named-let l ((i 0)) i)) (tel-declare f ((n nat)) :returns nat :loops (l))" ":loops needs")))
     (let* ((p (tel-test-read text))
            (errors (tel-program-errors p))
            (r (and (null errors) (string-empty-p message) (tel-check-program p))))
@@ -81,7 +81,7 @@
   "A loop has the type parameters of its function."
   (let ((r (tel-check-program (tel-test-read "(defun firsts (xs n)
   (named-let take-some ((k n) (rest xs)) (if (or (= k 0) (null rest)) nil (cons (car rest) (take-some (- k 1) (cdr rest))))))
-\(tel-declare firsts ((xs (list a)) (n nat)) (list a) :types (a)
+\(tel-declare firsts ((xs (list a)) (n nat)) :returns (list a) :types (a)
   :loops ((take-some ((k nat) (rest (list a))) (list a) :termination-by k)))
 \(tel-theorem short ((xs (list a)) (n nat)) :types (a) :prop (<= (length (firsts xs n)) n)
   :by ((unfold firsts) (fun-induction (firsts/take-some xs n n xs)) (all-goals (grind))))"))))
@@ -96,7 +96,7 @@
             (concat
              "(defun count-up (n)\n"
              "  (let ((i 0)) (while (< i n) (setq i (1+ i))) i))\n"
-             "(tel-declare count-up ((n nat)) nat\n"
+             "(tel-declare count-up ((n nat)) :returns nat\n"
              "  :loops ((while :termination-by (max 0 (- n i)))))\n"
              "(tel-theorem step ((n nat))\n"
              "  :prop (= (count-up/while n 0) (if (< 0 n) (count-up/while n 1) 0))\n"
@@ -123,7 +123,7 @@ such as 0 are not generalized into the goal."
   (let ((i 0))
     (while (< i n) (setq i (1+ i)))
     i))
-\(tel-declare count ((n nat)) nat
+\(tel-declare count ((n nat)) :returns nat
   :loops ((while :termination-by (max 0 (- n i)))))
 \(tel-theorem count-correct ((n nat)) :prop (= (count n) n)
   :by ((unfold count)
@@ -141,7 +141,7 @@ such as 0 are not generalized into the goal."
              (concat
               "(defun sum-to (n) (named-let add ((i 0) (acc 0)) "
               "(if (> i n) acc (add (+ i 1) (+ acc i)))))\n"
-              "(tel-declare sum-to ((n nat)) nat :loops ((add ((i nat) (acc nat)) nat "
+              "(tel-declare sum-to ((n nat)) :returns nat :loops ((add ((i nat) (acc nat)) nat "
               ":termination-by (max 0 (- (+ n 1) i)))))\n"
               "(tel-theorem th ((n nat) (i nat) (acc nat)) "
               ":prop (= (sum-to/add n i acc) (sum-to/add n i acc)) "
@@ -164,7 +164,7 @@ such as 0 are not generalized into the goal."
       (when (equal (car step) from)
         (setq from (cdr step))
         (push from found)))))
-\(tel-declare chain ((from string) (steps (list (cons string string)))) (list string)
+\(tel-declare chain ((from string) (steps (list (cons string string)))) :returns (list string)
   :locals ((found (list string))))
 \(tel-theorem chain-step ((from string) (step (cons string string))
                          (rest (list (cons string string))))

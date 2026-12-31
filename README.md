@@ -101,7 +101,7 @@ other symbol, such as names that the program does not know in advance:
 ```elisp
 (defun depth (x)
   (pcase x ('nil 0) (`(list ,e) (1+ (depth e))) (_ 1)))
-(tel-declare depth ((x (or null ty))) nat)
+(tel-declare depth ((x (or null ty))) :returns nat)
 ```
 
 `nil` means what it means in Lisp: `(or x 5)`, `(if x ...)` and `(car xs)` on a
@@ -117,7 +117,7 @@ Functions can be given as `#'name`, as a `lambda`, or as a variable:
         ((funcall f (car xs)) (cons (car xs) (keep f (cdr xs))))
         (t (keep f (cdr xs)))))
 
-(tel-declare keep ((f (function (a) bool)) (xs (list a))) (list a)
+(tel-declare keep ((f (function (a) bool)) (xs (list a))) :returns (list a)
   :types (a)
   :termination-by (length xs))
 ```
@@ -179,7 +179,7 @@ know, `:using` names earlier theorems that give it:
 
 ```elisp
 (defun omega* (n) (if (<= n 1) 0 (+ 1 (omega* (/ n (least-factor n))))))
-(tel-declare omega* ((n nat)) nat
+(tel-declare omega* ((n nat)) :returns nat
   :termination-by n
   :using ((least-factor-at-least-two n)))
 ```
@@ -194,7 +194,7 @@ the loop's variables, called `FUNCTION/LOOP`:
   (named-let next ((d 2))
     (cond ((>= d n) n) ((> (* d d) n) n) ((= (% n d) 0) d) (t (next (+ d 1))))))
 
-(tel-declare least-factor ((n nat)) nat
+(tel-declare least-factor ((n nat)) :returns nat
   :loops ((next ((d nat)) nat :requires (> d 0) :termination-by (max 0 (- n d)))))
 
 (tel-theorem twelve () :prop (= (least-factor/next 12 2) 2) :by (decide))
@@ -218,7 +218,7 @@ its `:termination-by` and the `:requires` that holds on each round. A
         (setq from (cdr step))
         (push from found)))))
 
-(tel-declare chain ((from string) (steps (list (cons string string)))) (list string)
+(tel-declare chain ((from string) (steps (list (cons string string)))) :returns (list string)
   :locals ((found (list string))))
 
 (tel-theorem chain-short ((from string) (steps (list (cons string string))))
@@ -256,7 +256,7 @@ so a reader needs a reason why the search found something:
 (defun kv (line)
   (when (string-match "\\`\\([a-z]+\\)=\\(.*\\)\\'" line)
     (cons (match-string 1 line) (match-string 2 line))))
-(tel-declare kv ((line string)) (or null (cons (or null string) (or null string))))
+(tel-declare kv ((line string)) :returns (or null (cons (or null string) (or null string))))
 
 (tel-theorem kv-example () :prop (equal (kv "key=42") '("key" . "42")) :by (decide))
 ```

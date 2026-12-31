@@ -198,7 +198,7 @@ Return a list with \"ok\" or the reason for rejection for each."
   (list mode module prefix (number-to-string shard) (number-to-string shards)))
 (tel-declare tel-core--pipeline-args
   ((mode string) (module string) (prefix string) (shard nat) (shards nat))
-  (list string))
+  :returns (list string))
 
 (tel-theorem pipeline-args-shape
     ((mode string) (module string) (prefix string) (shard nat) (shards nat))

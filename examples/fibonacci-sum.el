@@ -10,14 +10,14 @@
   (cond ((= n 0) 0)
         ((= n 1) 1)
         (t (+ (fibonacci (- n 1)) (fibonacci (- n 2))))))
-(tel-declare fibonacci ((n nat)) nat :termination-by n)
+(tel-declare fibonacci ((n nat)) :returns nat :termination-by n)
 
 (defun fibonacci-sum (n)
   "Return F(0) + F(1) + ... + F(N)."
   (if (= n 0)
       0
     (+ (fibonacci n) (fibonacci-sum (- n 1)))))
-(tel-declare fibonacci-sum ((n nat)) nat :termination-by n)
+(tel-declare fibonacci-sum ((n nat)) :returns nat :termination-by n)
 
 (tel-theorem fibonacci-sum-identity ((n nat))
   :prop (= (+ (fibonacci-sum n) 1) (fibonacci (+ n 2)))

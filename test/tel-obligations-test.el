@@ -15,7 +15,7 @@
 (defconst tel-test-obligations "
 (defun countdown (n)
   (if (= n 0) 0 (countdown (- n 1))))
-(tel-declare countdown ((n nat)) nat :termination-by n)
+(tel-declare countdown ((n nat)) :returns nat :termination-by n)
 (tel-theorem countdown-zero () :prop (= (countdown 0) 0))
 (tel-theorem countdown-id ((n nat)) :prop (= n n) :by-lean \"trivial\")
 "
@@ -55,7 +55,7 @@
 (tel-theorem helper ((n nat)) :prop (= n n) :by-lean \"trivial\")
 (tel-theorem other ((n nat)) :prop (= n n) :by-lean \"trivial\")
 (defun f (n) (if (= n 0) 0 (f (- n 1))))
-(tel-declare f ((n nat)) nat :termination-by n
+(tel-declare f ((n nat)) :returns nat :termination-by n
   :using ((helper n) (other n) (lean \"Nat.add_comm\")))
 ")
          (program (tel-test-read text))
@@ -73,7 +73,7 @@
 (ert-deftest tel-obligations-unannotated-functions ()
   (let* ((program (tel-test-read "(defun plain (x) (- x 1))
 (defun declared (x) x)
-(tel-declare declared ((x nat)) nat)"))
+(tel-declare declared ((x nat)) :returns nat)"))
          (obligations (tel-obligations program))
          (unannotated (cl-remove-if-not
                        (lambda (o) (equal (plist-get o :origin) "unannotated-function"))
@@ -95,7 +95,7 @@
 
 (ert-deftest tel-obligations-cli ()
   (let ((r (tel-test-obligations-cli "(defun f (n) (- n 1))
-(tel-declare f ((n nat)) nat)
+(tel-declare f ((n nat)) :returns nat)
 (tel-theorem t () :prop t)" "obligations")))
     (should (equal (car r) 0))
     (should (string-match-p
@@ -129,7 +129,7 @@
   (let ((r (tel-test-obligations-cli
             "(tel-theorem helper ((n nat)) :prop (= n n) :by-lean \"trivial\")
 (defun f (n) (if (= n 0) 0 (f (- n 1))))
-(tel-declare f ((n nat)) nat :termination-by n :using ((helper n)))"
+(tel-declare f ((n nat)) :returns nat :termination-by n :using ((helper n)))"
             "obligations")))
     (should (equal (car r) 0))
     (should (string-match-p

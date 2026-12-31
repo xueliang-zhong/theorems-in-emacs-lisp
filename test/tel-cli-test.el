@@ -37,11 +37,11 @@ FILE: 0 of 0 theorems proved\n")))
   :prop (implies (<= n m) (= ü? ü?)))" "emit")))))
 
 (ert-deftest tel-cli-diff-test ()
-  (let ((r (tel-test-cli "(defun f (n) (* n n))\n(tel-declare f ((n int)) int)" "diff-test")))
+  (let ((r (tel-test-cli "(defun f (n) (* n n))\n(tel-declare f ((n int)) :returns int)" "diff-test")))
     (should (equal (car r) 0))
     (should (string-match-p "FILE:2:1: note: f: [0-9]+ distinct inputs agree" (cdr r))))
   ;; An unsatisfiable precondition means that nothing was tested.
-  (let ((r (tel-test-cli "(defun f (n) n)\n(tel-declare f ((n nat)) nat :requires (< n 0))"
+  (let ((r (tel-test-cli "(defun f (n) n)\n(tel-declare f ((n nat)) :returns nat :requires (< n 0))"
                          "diff-test")))
     (should (equal (car r) 1))))
 

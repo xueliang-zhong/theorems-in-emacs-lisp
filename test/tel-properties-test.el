@@ -6,10 +6,10 @@
 (defconst tel-test-sorting "
 \(defun insert (x xs)
   (cond ((null xs) (list x)) ((<= x (car xs)) (cons x xs)) (t (cons (car xs) (insert x (cdr xs))))))
-\(tel-declare insert ((x int) (xs (list int))) (list int)
+\(tel-declare insert ((x int) (xs (list int))) :returns (list int)
   :requires (sorted-p #'<= xs) :termination-by (length xs))
 \(defun lowest (xs) (car xs))
-\(tel-declare lowest ((xs (list int))) int :requires (and xs (sorted-p #'<= xs)))
+\(tel-declare lowest ((xs (list int))) :returns int :requires (and xs (sorted-p #'<= xs)))
 "
   "Functions that need a sorted list.")
 
@@ -30,7 +30,7 @@
 (ert-deftest tel-properties-rejections ()
   (pcase-dolist
       (`(,text ,message)
-       '(("(defun f (xs) (distinct-p xs)) (tel-declare f ((xs (list nat))) bool)"
+       '(("(defun f (xs) (distinct-p xs)) (tel-declare f ((xs (list nat))) :returns bool)"
           "in a statement")
          ("(tel-theorem a ((n nat)) :prop (distinct-p n))" "not a list")
          ("(tel-theorem a ((xs (list nat))) :prop (sorted-p xs))" "wrong number")
@@ -42,7 +42,7 @@
       (should errors)
       (should (string-match-p (regexp-quote message) (nth 2 (car errors))))))
   ;; A function of the file has the name to itself.
-  (should-not (tel-test-errors "(defun sorted-p (xs) (null xs)) (tel-declare sorted-p ((xs (list nat))) bool)
+  (should-not (tel-test-errors "(defun sorted-p (xs) (null xs)) (tel-declare sorted-p ((xs (list nat))) :returns bool)
 \(tel-theorem a () :prop (sorted-p nil) :by (simp sorted-p))")))
 
 (ert-deftest tel-properties-in-emacs ()
@@ -67,9 +67,9 @@
   (let ((r (tel-check-program (tel-test-read (concat "
 \(defun insert (x xs)
   (cond ((null xs) (list x)) ((<= x (car xs)) (cons x xs)) (t (cons (car xs) (insert x (cdr xs))))))
-\(tel-declare insert ((x int) (xs (list int))) (list int) :termination-by (length xs))
+\(tel-declare insert ((x int) (xs (list int))) :returns (list int) :termination-by (length xs))
 \(defun isort (xs) (if xs (insert (car xs) (isort (cdr xs))) nil))
-\(tel-declare isort ((xs (list int))) (list int) :termination-by (length xs))
+\(tel-declare isort ((xs (list int))) :returns (list int) :termination-by (length xs))
 \(tel-theorem insert-perm ((x int) (xs (list int))) :prop (permutation-p (insert x xs) (cons x xs))
   :by (induction xs (nil (grind insert permutation-p)) ((cons y ys ih) (grind insert permutation-p))))
 \(tel-theorem isort-perm ((xs (list int))) :prop (permutation-p (isort xs) xs)

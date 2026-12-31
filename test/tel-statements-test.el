@@ -23,7 +23,7 @@
                    '((nil 1 "added") (nil 1 "removed"))))))
 
 (ert-deftest tel-statement-changes-declare ()
-  (let ((base "(defun f (n) n)\n(tel-declare f ((n int)) int :requires (> n 0))"))
+  (let ((base "(defun f (n) n)\n(tel-declare f ((n int)) :returns int :requires (> n 0))"))
     (should (equal (tel-test-changes base (string-replace "(> n 0)" "(> n 9)" base))
                    '(("f" 2 "changed"))))))
 

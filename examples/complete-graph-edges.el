@@ -11,7 +11,7 @@
   (if (= n 0)
       0
     (+ (- n 1) (complete-graph-edges (- n 1)))))
-(tel-declare complete-graph-edges ((n nat)) nat :termination-by n)
+(tel-declare complete-graph-edges ((n nat)) :returns nat :termination-by n)
 
 (tel-theorem complete-graph-edge-formula ((n nat))
   :prop (= (+ (* 2 (complete-graph-edges n)) n) (* n n))

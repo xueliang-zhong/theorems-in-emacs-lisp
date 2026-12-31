@@ -39,7 +39,7 @@ Trial division stops at the square root."
           ((= (% n d) 0) d)
           (t (next (+ d 1))))))
 
-(tel-declare liouville-least-factor ((n nat)) nat
+(tel-declare liouville-least-factor ((n nat)) :returns nat
   :loops ((next ((d nat)) nat :requires (> d 0) :termination-by (max 0 (- n d)))))
 
 ;; Why the square root is enough: a factor e at least d has a partner n/e
@@ -94,17 +94,17 @@ Trial division stops at the square root."
 
 (defun liouville-prime-p (p)
   (and (<= 2 p) (= (liouville-least-factor p) p)))
-(tel-declare liouville-prime-p ((p nat)) bool)
+(tel-declare liouville-prime-p ((p nat)) :returns bool)
 
 ;;;; Omega and lambda
 
 (defun liouville-omega-count (n)
   (if (<= n 1) 0 (+ 1 (liouville-omega-count (/ n (liouville-least-factor n))))))
-(tel-declare liouville-omega-count ((n nat)) nat :termination-by n :using ((least-factor-at-least-two n)))
+(tel-declare liouville-omega-count ((n nat)) :returns nat :termination-by n :using ((least-factor-at-least-two n)))
 
 (defun liouville (n)
   (if (= (% (liouville-omega-count n) 2) 0) 1 -1))
-(tel-declare liouville ((n nat)) int)
+(tel-declare liouville ((n nat)) :returns int)
 
 (tel-theorem omega-prime-times ((m nat))
   :prop (∀ ((p nat) (k nat))
@@ -211,14 +211,14 @@ Trial division stops at the square root."
 
 (defun liouville-both-odd (a b)
   (and (= (liouville a) -1) (= (liouville b) -1)))
-(tel-declare liouville-both-odd ((a nat) (b nat)) bool)
+(tel-declare liouville-both-odd ((a nat) (b nat)) :returns bool)
 (defun liouville-both-even (a b)
   (and (= (liouville a) 1) (= (liouville b) 1)))
-(tel-declare liouville-both-even ((a nat) (b nat)) bool)
+(tel-declare liouville-both-even ((a nat) (b nat)) :returns bool)
 
 (defun liouville-split-p (n a b)
   (and (= (+ a b) n) (<= 1 a) (<= 1 b) (liouville-both-odd a b)))
-(tel-declare liouville-split-p ((n nat) (a nat) (b nat)) bool)
+(tel-declare liouville-split-p ((n nat) (a nat) (b nat)) :returns bool)
 
 ;; A number c with a split of each sign gives a split of every c k.
 (tel-theorem multiples ((c nat) (k nat) (x nat) (y nat) (u nat) (v nat))
@@ -265,7 +265,7 @@ Trial division stops at the square root."
     (cond ((>= a n) nil)
           ((liouville-both-odd a (- n a)) t)
           (t (next (+ a 1))))))
-(tel-declare liouville-has-split ((n nat)) bool
+(tel-declare liouville-has-split ((n nat)) :returns bool
   :loops ((next ((a nat)) bool :termination-by (max 0 (- n a)))))
 
 (defun liouville-all-split (n)
@@ -274,7 +274,7 @@ Trial division stops at the square root."
     (cond ((> m n) t)
           ((and (= (% m 2) 0) (not (liouville-has-split m))) nil)
           (t (next (+ m 1))))))
-(tel-declare liouville-all-split ((n nat)) bool
+(tel-declare liouville-all-split ((n nat)) :returns bool
   :loops ((next ((m nat)) bool :termination-by (max 0 (- (+ n 1) m)))))
 
 (tel-theorem has-split-sound ((n nat) (a nat))

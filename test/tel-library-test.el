@@ -5,7 +5,7 @@
 
 (defconst tel-test-library "
 \(tel-type ev (member on off))
-\(defun big-p (n) (> n 4)) (tel-declare big-p ((n nat)) bool)
+\(defun big-p (n) (> n 4)) (tel-declare big-p ((n nat)) :returns bool)
 \(defun l1 (xs n)
   (list (mapcar #'1+ xs) (mapcar (lambda (x) (* x n)) xs) (seq-filter #'big-p xs)
         (seq-remove (lambda (x) (= x n)) xs) (cl-remove-if #'big-p xs)
@@ -15,12 +15,12 @@
         (number-sequence n 9) (mapcan (lambda (x) (list x x)) xs)
         (seq-mapcat (lambda (x) (number-sequence x 3)) xs)
         (apply #'append (list xs xs)) (mapcar (lambda (_) n) xs)))
-\(tel-declare l1 ((xs (list nat)) (n nat)) (list (list nat)))
+\(tel-declare l1 ((xs (list nat)) (n nat)) :returns (list (list nat)))
 \(defun l2 (xs n)
   (list (seq-every-p #'big-p xs) (cl-every (lambda (x) (< x n)) xs) (seq-some #'big-p xs)
         (cl-some (lambda (x) (= x n)) xs) (seq-contains-p xs n) (seq-empty-p xs)
         (if (seq-some (lambda (x) (member x '(1 2))) xs) t nil)))
-\(tel-declare l2 ((xs (list nat)) (n nat)) (list bool))
+\(tel-declare l2 ((xs (list nat)) (n nat)) :returns (list bool))
 \(defun l3 (xs n)
   (list (seq-reduce #'+ xs n) (seq-reduce (lambda (a x) (+ (* 2 a) x)) xs 0) (cl-count-if #'big-p xs)
         (or (seq-find #'big-p xs) 0) (or (cl-find-if (lambda (x) (= x n)) xs) 99)
@@ -28,34 +28,34 @@
         (if xs (elt xs 0) 5) (cl-count n xs) (or (seq-position xs n) 50) (if xs (car (last xs)) 1)
         (or (car (last xs)) 2) (expt n 3) (logand n 6) (logior n 5 1) (logxor n 3) (ash n 2)
         (apply #'+ (cl-mapcar (lambda (a b) (* a b)) xs (list 3 n)))))
-\(tel-declare l3 ((xs (list nat)) (n nat)) (list nat))
+\(tel-declare l3 ((xs (list nat)) (n nat)) :returns (list nat))
 \(defun al (al e n)
   (list (alist-get e al) (cdr (or (assq e al) (cons 'on n)))
         (cdr (or (assoc 'off al) (cons 'on 3)))))
-\(tel-declare al ((al (list (cons ev nat))) (e ev) (n nat)) (list (or null nat)))
+\(tel-declare al ((al (list (cons ev nat))) (e ev) (n nat)) :returns (list (or null nat)))
 \(defun s1 (s u n)
   (list (concat s \"-\" u) (concat) (if (<= n (length s)) (substring s n) u)
         (if (and (<= 1 n) (<= n (length s))) (substring s 1 n) \"\") (number-to-string n)
         (mapconcat #'number-to-string (list n 2 n) \", \") (string-join (list s u s) \"/\")
         (make-string n ?é) (apply #'concat (list s u)) (mapconcat (lambda (x) (concat x \"!\")) (list s u))))
-\(tel-declare s1 ((s string) (u string) (n nat)) (list string))
+\(tel-declare s1 ((s string) (u string) (n nat)) :returns (list string))
 \(defun s2 (s u)
   (list (string-empty-p s) (string= s u) (string< s u) (string-prefix-p s u) (string-suffix-p s u)
         (string-prefix-p \"a\" s) (and (> (length s) 0) (eq (aref s 0) ?!)) (eq (string-to-char s) ?a)))
-\(tel-declare s2 ((s string) (u string)) (list bool))
+\(tel-declare s2 ((s string) (u string)) :returns (list bool))
 \(defun s3 (s) (cons (string-to-char s) (string-to-list s)))
-\(tel-declare s3 ((s string)) (list nat))
-\(defun nz (n) (number-to-string (- n))) (tel-declare nz ((n int)) string)
-\(defun swap (p) (cons (cdr p) (car p))) (tel-declare swap ((p (cons a b))) (cons b a) :types (a b))
-\(defun fst (xs d) (if xs (car xs) d)) (tel-declare fst ((xs (list a)) (d a)) a :types (a))
+\(tel-declare s3 ((s string)) :returns (list nat))
+\(defun nz (n) (number-to-string (- n))) (tel-declare nz ((n int)) :returns string)
+\(defun swap (p) (cons (cdr p) (car p))) (tel-declare swap ((p (cons a b))) :returns (cons b a) :types (a b))
+\(defun fst (xs d) (if xs (car xs) d)) (tel-declare fst ((xs (list a)) (d a)) :returns a :types (a))
 \(defun use (xs) (cons (car (swap (cons 1 \"x\"))) (list (fst xs \"none\"))))
-\(tel-declare use ((xs (list string))) (list string))
+\(tel-declare use ((xs (list string))) :returns (list string))
 \(defun keep (f xs) (cond ((null xs) nil) ((funcall f (car xs)) (cons (car xs) (keep f (cdr xs))))
                           (t (keep f (cdr xs)))))
-\(tel-declare keep ((f (function (a) bool)) (xs (list a))) (list a)
+\(tel-declare keep ((f (function (a) bool)) (xs (list a))) :returns (list a)
   :types (a) :termination-by (length xs))
 \(defun kept (xs n) (keep (lambda (x) (< x n)) xs))
-\(tel-declare kept ((xs (list int)) (n int)) (list int))"
+\(tel-declare kept ((xs (list int)) (n int)) :returns (list int))"
   "Functions that use every list and string operation the translator knows.")
 
 (ert-deftest tel-library-agrees-with-emacs ()
@@ -101,11 +101,11 @@
 
 (defconst tel-test-library-counts "
 \(defun names (xs x) (cl-count x xs :test #'equal))
-\(tel-declare names ((xs (list string)) (x string)) nat)
+\(tel-declare names ((xs (list string)) (x string)) :returns nat)
 \(defun long (xs) (seq-count (lambda (s) (> (length s) 2)) xs))
-\(tel-declare long ((xs (list string))) nat)
+\(tel-declare long ((xs (list string))) :returns nat)
 \(defun cut (xs n) (list (seq-take xs n) (seq-drop xs n)))
-\(tel-declare cut ((xs (list nat)) (n nat)) (list (list nat)))"
+\(tel-declare cut ((xs (list nat)) (n nat)) :returns (list (list nat)))"
   "Counting with equal, seq-count, seq-take and seq-drop.")
 
 (ert-deftest tel-library-counts-agree-with-emacs ()
@@ -128,28 +128,28 @@
 (ert-deftest tel-library-rejections ()
   (pcase-dolist
       (`(,text ,message)
-       '(("(defun f (xs) (seq-some #'1+ xs)) (tel-declare f ((xs (list nat))) bool)" "bool is needed")
-         ("(defun f (xs) (seq-find #'not xs)) (tel-declare f ((xs (list bool))) bool)"
+       '(("(defun f (xs) (seq-some #'1+ xs)) (tel-declare f ((xs (list nat))) :returns bool)" "bool is needed")
+         ("(defun f (xs) (seq-find #'not xs)) (tel-declare f ((xs (list bool))) :returns bool)"
           "cannot tell a missing element from nil")
-         ("(defun f (xs) (assq \"a\" xs)) (tel-declare f ((xs (list (cons string nat)))) (or null (cons string nat)))"
+         ("(defun f (xs) (assq \"a\" xs)) (tel-declare f ((xs (list (cons string nat)))) :returns (or null (cons string nat)))"
           "use assoc")
-         ("(defun f (g) (funcall g 1 2)) (tel-declare f ((g (function (nat) nat))) nat)" "wrong number")
-         ("(defun f (xs) (mapcar (lambda (x y) x) xs)) (tel-declare f ((xs (list nat))) (list nat))"
+         ("(defun f (g) (funcall g 1 2)) (tel-declare f ((g (function (nat) nat))) :returns nat)" "wrong number")
+         ("(defun f (xs) (mapcar (lambda (x y) x) xs)) (tel-declare f ((xs (list nat))) :returns (list nat))"
           "a function of 1 arguments")
-         ("(defun f () #'car) (tel-declare f () nat)" "only be used as an argument")
-         ("(defun id (x) x) (tel-declare id ((x a)) a :types (a))
-(defun f (b) (id b)) (tel-declare f ((b bool)) bool)" "must be known and without nil")
-         ("(defun f () (the nat 1)) (tel-declare f () nat)" "in a statement or a proof")
-         ("(defun f (x) x) (tel-declare f ((x a)) a)" "unknown type: a")
-         ("(defun f (x) x) (tel-declare f ((x nat)) nat :types (nat))" "not a new type name")
-         ("(defun f (xs) (apply #'max xs)) (tel-declare f ((xs (list nat))) nat)" "apply only takes")
-         ("(defun f (xs) (cl-count \"a\" xs)) (tel-declare f ((xs (list string))) nat)"
+         ("(defun f () #'car) (tel-declare f () :returns nat)" "only be used as an argument")
+         ("(defun id (x) x) (tel-declare id ((x a)) :returns a :types (a))
+(defun f (b) (id b)) (tel-declare f ((b bool)) :returns bool)" "must be known and without nil")
+         ("(defun f () (the nat 1)) (tel-declare f () :returns nat)" "in a statement or a proof")
+         ("(defun f (x) x) (tel-declare f ((x a)) :returns a)" "unknown type: a")
+         ("(defun f (x) x) (tel-declare f ((x nat)) :returns nat :types (nat))" "not a new type name")
+         ("(defun f (xs) (apply #'max xs)) (tel-declare f ((xs (list nat))) :returns nat)" "apply only takes")
+         ("(defun f (xs) (cl-count \"a\" xs)) (tel-declare f ((xs (list string))) :returns nat)"
           "use :test #'equal or cl-count-if")
-         ("(defun f (xs) (cl-count 1 xs :test #'eq)) (tel-declare f ((xs (list nat))) nat)"
+         ("(defun f (xs) (cl-count 1 xs :test #'eq)) (tel-declare f ((xs (list nat))) :returns nat)"
           "compares with eql")
-         ("(defun f (xs) (cl-count 1 xs :test #'<)) (tel-declare f ((xs (list nat))) nat)"
+         ("(defun f (xs) (cl-count 1 xs :test #'<)) (tel-declare f ((xs (list nat))) :returns nat)"
           "only :test #'equal")
-         ("(defun f (fs) (cl-count #'1+ fs :test #'equal)) (tel-declare f ((fs (list (function (nat) nat)))) nat)"
+         ("(defun f (fs) (cl-count #'1+ fs :test #'equal)) (tel-declare f ((fs (list (function (nat) nat)))) :returns nat)"
           "cannot decide equal")))
     (let ((errors (tel-test-errors text)))
       (should errors)

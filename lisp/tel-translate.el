@@ -180,7 +180,7 @@ Return (ENV . BINDERS), where BINDERS is a list of Lean binders."
 (defun tel--binder-context (binders)
   "Return the context entry for BINDERS."
   (if binders (format "∀ %s, " (string-join binders " ")) ""))
-(tel-declare tel--binder-context ((binders (list string))) string)
+(tel-declare tel--binder-context ((binders (list string))) :returns string)
 
 (tel-theorem binder-context-nil ()
   :prop (equal (tel--binder-context nil) "")
@@ -497,7 +497,7 @@ maps the Lean names of the arguments to what is known about them."
 (defun tel--argument-names (types)
   "Return up to six argument names, one for each of TYPES."
   (seq-take '(x y z u v w) (length types)))
-(tel-declare tel--argument-names ((types (list a))) (list arg-name) :types (a))
+(tel-declare tel--argument-names ((types (list a))) :returns (list arg-name) :types (a))
 
 (tel-theorem argument-names-length ((types (list a)))
   :types (a)

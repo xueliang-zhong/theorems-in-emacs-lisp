@@ -34,7 +34,7 @@ Trial division stops at the square root."
           ((= (% n d) 0) d)
           (t (next (+ d 1))))))
 
-(tel-declare riemann-least-factor ((n nat)) nat
+(tel-declare riemann-least-factor ((n nat)) :returns nat
   :loops ((next ((d nat)) nat :requires (> d 0) :termination-by (max 0 (- n d)))))
 
 (tel-theorem riemann-no-factor-past-the-root ((d nat) (n nat) (e nat))
@@ -96,7 +96,7 @@ Trial division stops at the square root."
       0
     (+ 1 (riemann-omega-count (/ n (riemann-least-factor n))))))
 
-(tel-declare riemann-omega-count ((n nat)) nat
+(tel-declare riemann-omega-count ((n nat)) :returns nat
   :termination-by n
   :using ((riemann-least-factor-at-least-two n)))
 
@@ -104,7 +104,7 @@ Trial division stops at the square root."
   "Return Liouville's function lambda(n) = (-1)^Omega(n)."
   (if (= (% (riemann-omega-count n) 2) 0) 1 -1))
 
-(tel-declare riemann-liouville ((n nat)) int)
+(tel-declare riemann-liouville ((n nat)) :returns int)
 
 (tel-theorem riemann-liouville-sign ((n nat))
   :prop (or (= (riemann-liouville n) 1) (= (riemann-liouville n) -1))
@@ -118,7 +118,7 @@ Trial division stops at the square root."
       0
     (+ (riemann-liouville n) (riemann-liouville-sum (- n 1)))))
 
-(tel-declare riemann-liouville-sum ((n nat)) int
+(tel-declare riemann-liouville-sum ((n nat)) :returns int
   :termination-by n)
 
 (tel-theorem riemann-sum-bound ((n nat))

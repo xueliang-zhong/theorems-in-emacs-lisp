@@ -3,9 +3,9 @@
 (require 'tel-test-util)
 
 (defconst tel-test-prelude "\
-\(defun my-half (a) (/ a 2)) (tel-declare my-half ((a int)) int)
+\(defun my-half (a) (/ a 2)) (tel-declare my-half ((a int)) :returns int)
 \(defun my-len (xs) (if (null xs) 0 (+ 1 (my-len (cdr xs)))))
-\(tel-declare my-len ((xs (list nat))) nat :termination-by (length xs))
+\(tel-declare my-len ((xs (list nat))) :returns nat :termination-by (length xs))
 \(tel-theorem half-pos ((a int)) :prop (implies (>= a 0) (>= (my-half a) 0)))
 "
   "Declarations for the proofs below; five lines.")

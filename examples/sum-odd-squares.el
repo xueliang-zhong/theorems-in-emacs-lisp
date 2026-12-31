@@ -10,7 +10,7 @@
   (if (= n 0)
       0
     (+ (+ (* 2 (- n 1)) 1) (sum-odd-numbers (- n 1)))))
-(tel-declare sum-odd-numbers ((n nat)) nat :termination-by n)
+(tel-declare sum-odd-numbers ((n nat)) :returns nat :termination-by n)
 
 (tel-theorem sum-of-odd-numbers ((n nat))
   :prop (= (sum-odd-numbers n) (* n n))

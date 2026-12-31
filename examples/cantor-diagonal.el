@@ -11,7 +11,7 @@
   (not (funcall (funcall f n) n)))
 (tel-declare cantor-diagonal-bit
   ((f (function (nat) (function (nat) bool))) (n nat))
-  bool)
+  :returns bool)
 
 (tel-theorem cantor-diagonal ((f (function (nat) (function (nat) bool))))
   :prop (∀ ((k nat))

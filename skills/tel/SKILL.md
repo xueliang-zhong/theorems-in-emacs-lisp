@@ -68,21 +68,21 @@ reported as incomplete. If a claim cannot be proved, say which goal is open.
   (pcase s
     (`(circle ,r) (* 3 r r))
     (`(rect ,w ,h) (* w h))))
-(tel-declare shape-area ((s shape)) nat)
+(tel-declare shape-area ((s shape)) :returns nat)
 
 ;; A loop, which Emacs runs without going deeper.
 (defun total-area (shapes)
   "Return the sum of the areas of SHAPES."
   (named-let add ((rest shapes) (acc 0))
     (if (null rest) acc (add (cdr rest) (+ acc (shape-area (car rest)))))))
-(tel-declare total-area ((shapes (list shape))) nat
+(tel-declare total-area ((shapes (list shape))) :returns nat
   :loops ((add ((rest (list shape)) (acc nat)) nat :termination-by (length rest))))
 
 ;; A precondition, which every caller has to meet.
 (defun mean-area (shapes)
   "Return the mean area of SHAPES, which must not be empty."
   (/ (total-area shapes) (length shapes)))
-(tel-declare mean-area ((shapes (list shape))) nat :requires (consp shapes))
+(tel-declare mean-area ((shapes (list shape))) :returns nat :requires (consp shapes))
 
 (tel-theorem area-of-a-square ((w nat))
   :prop (= (shape-area (list 'rect w w)) (* w w))
@@ -107,7 +107,7 @@ reported as incomplete. If a claim cannot be proved, say which goal is open.
 
 | Form | What it is |
 |---|---|
-| `(tel-declare F ((ARG TYPE)...) TYPE OPTION...)` | The types of the `defun` of F, so that theorems can mention it; if F has an inline Emacs `(declare (ftype ...))`, it is checked against this declaration |
+| `(tel-declare F ((ARG TYPE)...) :returns TYPE OPTION...)` | The types of the `defun` of F, so that theorems can mention it; if F has an inline Emacs `(declare (ftype ...))`, it is checked against this declaration |
 | `(tel-theorem NAME ((ARG TYPE)...) :prop P :by PROOF)` | A theorem; without `:by` it is incomplete |
 | `(tel-type NAME (member A B))` | One of these symbols |
 | `(tel-type NAME (struct (SLOT TYPE)...))` | The `cl-defstruct` NAME of the same file |
@@ -120,6 +120,7 @@ Options of `tel-declare`:
 
 | Option | For |
 |---|---|
+| `:returns TYPE` | The return type of the function |
 | `:requires P` | A precondition; every call has to meet it |
 | `:termination-by TERM` | A recursive function: a `nat` that each call makes smaller |
 | `:using (FACT...)` | Earlier theorems that side conditions and termination need |

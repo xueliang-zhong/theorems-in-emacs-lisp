@@ -8,7 +8,7 @@
   "Return the sum of the numbers from 0 to N."
   (if (= n 0) 0 (+ n (my-sum-to (- n 1)))))
 
-(tel-declare my-sum-to ((n nat)) nat
+(tel-declare my-sum-to ((n nat)) :returns nat
   :termination-by n)
 
 (tel-theorem my-sum-to-closed ((n nat))
@@ -25,7 +25,7 @@
   "Return the sum of the list XS."
   (if (null xs) 0 (+ (car xs) (my-total (cdr xs)))))
 
-(tel-declare my-total ((xs (list int))) int
+(tel-declare my-total ((xs (list int))) :returns int
   :termination-by (length xs))
 
 (tel-theorem my-total-append ((xs (list int)) (ys (list int)))
@@ -41,7 +41,7 @@
   "Return A divided by 2, rounded towards zero."
   (/ a 2))
 
-(tel-declare my-half ((a int)) int)
+(tel-declare my-half ((a int)) :returns int)
 
 (defun my-ratio (a b)
   "Return A divided by B, which must not be zero."
@@ -49,7 +49,7 @@
     (cond ((< q 0) (- q))
           (t q))))
 
-(tel-declare my-ratio ((a int) (b int)) int
+(tel-declare my-ratio ((a int) (b int)) :returns int
   :requires (/= b 0))
 
 (tel-theorem my-ratio-half ((a int))

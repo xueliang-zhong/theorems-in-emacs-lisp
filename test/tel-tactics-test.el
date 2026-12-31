@@ -5,9 +5,9 @@
 (ert-deftest tel-proof-new-tactics-in-lean ()
   "The tactics that name what a step introduces work as described."
   (let ((r (tel-check-program (tel-test-read "\
-\(defun clip (n m) (if (< n m) n m)) (tel-declare clip ((n nat) (m nat)) nat)
+\(defun clip (n m) (if (< n m) n m)) (tel-declare clip ((n nat) (m nat)) :returns nat)
 \(defun down (n) (if (= n 0) 0 (down (- n 1))))
-\(tel-declare down ((n nat)) nat :termination-by n)
+\(tel-declare down ((n nat)) :returns nat :termination-by n)
 \(tel-theorem named-split ((n nat) (m nat)) :prop (<= (clip n m) m)
   :by ((unfold clip) (split (small (omega)) (large (exact (lean \"Nat.le_refl _\"))))))
 \(tel-theorem on-prop ((n nat) (m nat)) :prop (or (= (clip n m) n) (= (clip n m) m))

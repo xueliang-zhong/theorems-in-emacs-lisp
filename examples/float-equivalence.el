@@ -39,21 +39,21 @@ binary32 rounding inside one binade, with STEP the ulp in that scale."
           ((> twice step) (* (+ q 1) step))
           ((= (% q 2) 0) (* q step))
           (t (* (+ q 1) step)))))
-(tel-declare float32-round ((x nat) (step nat)) nat
+(tel-declare float32-round ((x nat) (step nat)) :returns nat
   :requires (> step 0))
 
 (defun version1-p (a)
   "Model VERSION 1 for real a = A / 2^45; return t if theta >= 1e-6f."
   ;; Near 1e-6, ulp is 2^-43, which is step 2^2 in the scale 2^-45.
   (>= (float32-round a 4) 35184372))
-(tel-declare version1-p ((a nat)) bool)
+(tel-declare version1-p ((a nat)) :returns bool)
 
 (defun version2-p (a)
   "Model VERSION 2 for real a = A / 2^45; return t if theta_squared >= 1e-12f."
   ;; A^2 is a^2 in the scale 2^-90.  Near 1e-12, ulp is 2^-63 = 2^27 there.
   ;; The binary32 value of 1e-12 is 2305843 / 2^61 = 2305843 * 2^29 / 2^90.
   (>= (float32-round (* a a) 134217728) 1237940034338816))
-(tel-declare version2-p ((a nat)) bool)
+(tel-declare version2-p ((a nat)) :returns bool)
 
 (tel-theorem float-thresholds-differ-at-a ()
   :prop (and (version1-p 35184371)

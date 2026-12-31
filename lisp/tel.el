@@ -19,10 +19,10 @@
                                              default-directory)))
   "The `tel' command that belongs to this library.")
 
-(defmacro tel-declare (_name _args _return-type &rest _options)
+(defmacro tel-declare (_name _args &rest _options)
   "Declare the types of the function NAME, so theorems can mention it.
 
-\(tel-declare NAME ((ARG TYPE)...) RETURN-TYPE [:types (A...)]
+\(tel-declare NAME ((ARG TYPE)...) :returns TYPE [:types (A...)]
              [:requires PROP] [:termination-by TERM] [:using (FACT...)]
              [:loops ((LOOP ((VAR TYPE)...) TYPE OPTION...)...)])
 

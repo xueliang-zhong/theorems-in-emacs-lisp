@@ -19,14 +19,14 @@
   "Return the interior angle in degrees for an exterior TURN."
   (max 0 (- 180 turn)))
 
-(tel-declare triangle-interior-angle ((turn nat)) nat)
+(tel-declare triangle-interior-angle ((turn nat)) :returns nat)
 
 (defun triangle-turn-p (turn from to)
   "Say that TURN carries direction FROM to direction TO, modulo 360."
   (and (< 0 turn) (< turn 180)
        (= (% (+ from turn) 360) (% to 360))))
 
-(tel-declare triangle-turn-p ((turn nat) (from nat) (to nat)) bool)
+(tel-declare triangle-turn-p ((turn nat) (from nat) (to nat)) :returns bool)
 
 (tel-theorem triangle-angle-sum
     ((a nat) (b nat) (c nat) (d1 nat) (d2 nat) (d3 nat))

@@ -11,7 +11,7 @@
       (when (equal (car step) from)
         (setq from (cdr step))
         (push from found)))))
-\(tel-declare chain ((from string) (steps (list (cons string string)))) (list string)
+\(tel-declare chain ((from string) (steps (list (cons string string)))) :returns (list string)
   :locals ((found (list string))))
 \(defun group-end (depth tokens)
   \"Return how many of TOKENS end with the brace closing the group, or nil.\"
@@ -23,7 +23,7 @@
               ((and (equal token \"}\") (= depth 1)) (setq found count))
               ((equal token \"}\") (setq depth (max 0 (1- depth)))))))
     found))
-\(tel-declare group-end ((depth int) (tokens (list string))) (or null nat)
+\(tel-declare group-end ((depth int) (tokens (list string))) :returns (or null nat)
   :locals ((found (or null nat)))
   :loops ((while :termination-by (length tokens))))
 \(defun squares (n)
@@ -32,7 +32,7 @@
     (dotimes (i n)
       (push (* i i) out))
     out))
-\(tel-declare squares ((n nat)) (list nat) :locals ((out (list nat))))
+\(tel-declare squares ((n nat)) :returns (list nat) :locals ((out (list nat))))
 \(defun enter (column stack facts)
   \"Return (STACK . FACTS) after a line at COLUMN.\"
   (while (and stack (< column (car (car stack))))
@@ -42,7 +42,7 @@
       (cons (cons (cons column (length facts)) stack) facts)
     (cons stack facts)))
 \(tel-declare enter ((column nat) (stack (list (cons nat nat))) (facts (list string)))
-  (cons (list (cons nat nat)) (list string))
+  :returns (cons (list (cons nat nat)) (list string))
   :loops ((while :termination-by (length stack))))"
   "Functions that keep their state in variables, from tuned-emacs.")
 
@@ -88,23 +88,23 @@
 (ert-deftest tel-assign-rejections ()
   (pcase-dolist
       (`(,text ,message)
-       '(("(defvar g 0) (defun f (n) (setq g n) n) (tel-declare f ((n nat)) nat)"
+       '(("(defvar g 0) (defun f (n) (setq g n) n) (tel-declare f ((n nat)) :returns nat)"
           "g is not a local variable or an argument here")
-         ("(defun f (xs) (nreverse xs)) (tel-declare f ((xs (list nat))) (list nat))"
+         ("(defun f (xs) (nreverse xs)) (tel-declare f ((xs (list nat))) :returns (list nat))"
           "not a list that only this function holds")
          ("(defun f (xs) (let (a) (dolist (x xs) (push x a)) (let ((b (nreverse a))) (list b (length a)))))
-\(tel-declare f ((xs (list nat))) (list (list nat)) :locals ((a (list nat))))"
+\(tel-declare f ((xs (list nat))) :returns (list (list nat)) :locals ((a (list nat))))"
           "a is read after nreverse")
-         ("(defun f (xs) (let (a) (dolist (x xs) (push x a)) a)) (tel-declare f ((xs (list nat))) (list nat))"
+         ("(defun f (xs) (let (a) (dolist (x xs) (push x a)) a)) (tel-declare f ((xs (list nat))) :returns (list nat))"
           "give the type of a in :locals")
          ("(defun f (xs n) (let ((a 0)) (when (> n 1) (setq a 1)) (dolist (x xs) (setq a (+ a x))) a))
-\(tel-declare f ((xs (list nat)) (n nat)) nat)"
+\(tel-declare f ((xs (list nat)) (n nat)) :returns nat)"
           "a loop after an if or a pcase that sets variables")
-         ("(defun f (n) (let ((a 0)) (error \"no\") (setq a n) a)) (tel-declare f ((n nat)) nat)"
+         ("(defun f (n) (let ((a 0)) (error \"no\") (setq a n) a)) (tel-declare f ((n nat)) :returns nat)"
           "is not used; only statements")
-         ("(defun f (n) (let ((a 0)) (setq a n) a)) (tel-declare f ((n nat)) nat :loops ((while :termination-by n)))"
+         ("(defun f (n) (let ((a 0)) (setq a n) a)) (tel-declare f ((n nat)) :returns nat :loops ((while :termination-by n)))"
           "while is not a loop of f")
-         ("(defun f (xs) (let ((a 0)) (mapc (lambda (x) (setq a x)) xs) a)) (tel-declare f ((xs (list nat))) nat)"
+         ("(defun f (xs) (let ((a 0)) (mapc (lambda (x) (setq a x)) xs) a)) (tel-declare f ((xs (list nat))) :returns nat)"
           "a lambda cannot set a, which is bound outside it")))
     (let ((errors (tel-test-errors text)))
       (should errors)

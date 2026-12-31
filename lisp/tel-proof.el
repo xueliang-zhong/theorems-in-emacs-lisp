@@ -27,7 +27,7 @@
 (defun tel--line-text (indent text)
   "Return TEXT indented by INDENT spaces."
   (concat (make-string indent ?\s) text))
-(tel-declare tel--line-text ((indent nat) (text string)) string)
+(tel-declare tel--line-text ((indent nat) (text string)) :returns string)
 
 (tel-theorem line-text-zero ()
   :prop (equal (tel--line-text 0 "x") "x")
@@ -62,7 +62,7 @@
             (tel--string-lines-1 (cdr lines) next-offset pos source next-clear)))))
 (tel-declare tel--string-lines-1
   ((lines (list string)) (offset nat) (pos nat) (source (list nat)) (clear bool))
-  (list (cons string (or null nat)))
+  :returns (list (cons string (or null nat)))
   :termination-by (length lines))
 
 (tel-theorem string-lines-1-nil
@@ -78,12 +78,12 @@ or nil if escapes make it unclear."
   (tel--string-lines-1 (split-string string "\n") 0 pos (string-to-list source) t))
 (tel-declare tel--string-lines
   ((string string) (pos nat) (source string))
-  (list (cons string (or null nat))))
+  :returns (list (cons string (or null nat))))
 
 (defun tel--dedent-width (text)
   "Return the number of leading blanks in TEXT."
   (- (length text) (length (string-trim-left text))))
-(tel-declare tel--dedent-width ((text string)) nat)
+(tel-declare tel--dedent-width ((text string)) :returns nat)
 
 (tel-theorem dedent-width-within ((text string))
   :prop (<= (tel--dedent-width text) (length text))
@@ -118,7 +118,7 @@ or nil if escapes make it unclear."
           rest
         (if (null rest) width (min rest width))))))
 (tel-declare tel--dedent-common
-  ((lines (list (cons string (or null nat))))) (or null nat)
+  ((lines (list (cons string (or null nat))))) :returns (or null nat)
   :termination-by (length lines))
 
 (defun tel--dedent-line (line common)
@@ -129,7 +129,7 @@ or nil if escapes make it unclear."
     (cons (substring text n) (and pos (+ pos n)))))
 (tel-declare tel--dedent-line
   ((line (cons string (or null nat))) (common (or null nat)))
-  (cons string (or null nat)))
+  :returns (cons string (or null nat)))
 
 (defun tel--dedent-lines (lines common)
   "Remove up to COMMON spaces from each of LINES."
@@ -138,7 +138,7 @@ or nil if escapes make it unclear."
           (tel--dedent-lines (cdr lines) common))))
 (tel-declare tel--dedent-lines
   ((lines (list (cons string (or null nat)))) (common (or null nat)))
-  (list (cons string (or null nat)))
+  :returns (list (cons string (or null nat)))
   :termination-by (length lines))
 
 (defun tel--dedent (lines)
@@ -151,7 +151,7 @@ or nil if escapes make it unclear."
       (cons (tel--dedent-line line first) rest))))
 (tel-declare tel--dedent
   ((lines (list (cons string (or null nat)))))
-  (list (cons string (or null nat))))
+  :returns (list (cons string (or null nat))))
 
 (tel-theorem dedent-common-nil ()
   :prop (null (tel--dedent-common nil))
@@ -245,7 +245,7 @@ relation is used as a theorem that takes the rule's variables."
   "Return the error message for unknown fact text SHOWN."
   (format "%s is not a declared function, an earlier theorem or a hypothesis; \
 for a name in Lean write (lean \"...\")" shown))
-(tel-declare tel--unknown-fact-message ((shown string)) string)
+(tel-declare tel--unknown-fact-message ((shown string)) :returns string)
 
 (tel-theorem unknown-fact-message-prefix ((shown string))
   :prop (string-prefix-p shown (tel--unknown-fact-message shown))
@@ -379,7 +379,7 @@ Return nil if FACT is not a property.  OP is the tactic that uses it;
 (defun tel--join-facts (facts)
   "Return the Lean fact names FACTS joined for a tactic."
   (string-join facts ", "))
-(tel-declare tel--join-facts ((facts (list string))) string)
+(tel-declare tel--join-facts ((facts (list string))) :returns string)
 
 (tel-theorem join-facts-empty ()
   :prop (equal (tel--join-facts nil) "")

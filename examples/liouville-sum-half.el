@@ -36,7 +36,7 @@ Trial division stops at the square root."
           ((= (% n d) 0) d)
           (t (next (+ d 1))))))
 
-(tel-declare riemann-least-factor ((n nat)) nat
+(tel-declare riemann-least-factor ((n nat)) :returns nat
   :loops ((next ((d nat)) nat :requires (> d 0) :termination-by (max 0 (- n d)))))
 
 (tel-theorem riemann-no-factor-past-the-root ((d nat) (n nat) (e nat))
@@ -98,7 +98,7 @@ Trial division stops at the square root."
 
 (defun riemann-prime-p (p)
   (and (<= 2 p) (= (riemann-least-factor p) p)))
-(tel-declare riemann-prime-p ((p nat)) bool)
+(tel-declare riemann-prime-p ((p nat)) :returns bool)
 
 ;;;; Omega and lambda
 
@@ -108,7 +108,7 @@ Trial division stops at the square root."
       0
     (+ 1 (riemann-omega-count (/ n (riemann-least-factor n))))))
 
-(tel-declare riemann-omega-count ((n nat)) nat
+(tel-declare riemann-omega-count ((n nat)) :returns nat
   :termination-by n
   :using ((riemann-least-factor-at-least-two n)))
 
@@ -176,7 +176,7 @@ Trial division stops at the square root."
   "Return Liouville's function lambda(n) = (-1)^Omega(n)."
   (if (= (% (riemann-omega-count n) 2) 0) 1 -1))
 
-(tel-declare riemann-liouville ((n nat)) int)
+(tel-declare riemann-liouville ((n nat)) :returns int)
 
 (tel-theorem riemann-liouville-sign ((n nat))
   :prop (or (= (riemann-liouville n) 1) (= (riemann-liouville n) -1))
@@ -204,7 +204,7 @@ Trial division stops at the square root."
       0
     (+ (riemann-liouville n) (riemann-liouville-sum (- n 1)))))
 
-(tel-declare riemann-liouville-sum ((n nat)) int
+(tel-declare riemann-liouville-sum ((n nat)) :returns int
   :termination-by n)
 
 (defun riemann-odd-sum (n)
@@ -215,7 +215,7 @@ Trial division stops at the square root."
         (+ (riemann-liouville n) (riemann-odd-sum (- n 1)))
       (riemann-odd-sum (- n 1)))))
 
-(tel-declare riemann-odd-sum ((n nat)) int
+(tel-declare riemann-odd-sum ((n nat)) :returns int
   :termination-by n)
 
 (tel-theorem riemann-sum-odd-pair ((m nat))
@@ -304,7 +304,7 @@ Trial division stops at the square root."
   "Return the number of odd positive integers at most N."
   (/ (+ n 1) 2))
 
-(tel-declare riemann-odd-count ((n nat)) nat)
+(tel-declare riemann-odd-count ((n nat)) :returns nat)
 
 (tel-theorem riemann-odd-interval-bound ((m nat) (n nat))
   :prop (implies (<= m n)
@@ -367,7 +367,7 @@ Trial division stops at the square root."
   "Return the sum of lambda(k) over odd k with floor(n/2) < k <= n."
   (- (riemann-odd-sum n) (riemann-odd-sum (/ n 2))))
 
-(tel-declare riemann-odd-top-sum ((n nat)) int)
+(tel-declare riemann-odd-top-sum ((n nat)) :returns int)
 
 (tel-theorem riemann-odd-top-bound ((n nat))
   :prop (and (<= (- (- (riemann-odd-count n) (riemann-odd-count (/ n 2))))
@@ -405,7 +405,7 @@ Trial division stops at the square root."
       0
     (+ (riemann-odd-top-sum n) (riemann-four-step-sum (/ n 4)))))
 
-(tel-declare riemann-four-step-sum ((n nat)) int
+(tel-declare riemann-four-step-sum ((n nat)) :returns int
   :termination-by n)
 
 (tel-theorem riemann-four-step-eq ((n nat))

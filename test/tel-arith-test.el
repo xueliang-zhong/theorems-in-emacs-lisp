@@ -6,9 +6,9 @@
 (ert-deftest tel-arith-gcd-agrees-with-emacs ()
   (let ((p (tel-test-read "
 \(defun g (a b c) (list (cl-gcd a b) (cl-gcd a b c) (cl-gcd b 0)))
-\(tel-declare g ((a nat) (b nat) (c nat)) (list nat))
+\(tel-declare g ((a nat) (b nat) (c nat)) :returns (list nat))
 \(defun h (a b) (list (cl-gcd a b) (cl-gcd a -6)))
-\(tel-declare h ((a int) (b int)) (list nat))")))
+\(tel-declare h ((a int) (b int)) :returns (list nat))")))
     (should (equal (tel-program-errors p) nil))
     (pcase-dolist (`(,item ,tested ,mismatches) (tel-diff-test-program p 60 "seed"))
       (should (equal (list (tel-item-name item) mismatches) (list (tel-item-name item) nil)))
@@ -16,7 +16,7 @@
 
 (ert-deftest tel-arith-theorems ()
   (let ((r (tel-check-program (tel-test-read "
-\(defun half (n) (/ (* 2 n) 2)) (tel-declare half ((n nat)) nat)
+\(defun half (n) (/ (* 2 n) 2)) (tel-declare half ((n nat)) :returns nat)
 \(tel-theorem euclid ((q nat) (p nat) (k nat))
   :prop (implies (= (cl-gcd q p) 1) (divides q (* p k)) (divides q k)) :by (grind divides cl-gcd))
 \(tel-theorem common ((d nat) (a nat) (b nat))
@@ -35,7 +35,7 @@
   "Elisp's mod on integers stays within a positive divisor."
   (let ((r (tel-check-program (tel-test-read "
 \(defun wrap (i d n) (mod (+ i d) n))
-\(tel-declare wrap ((i int) (d int) (n int)) int :requires (> n 0))
+\(tel-declare wrap ((i int) (d int) (n int)) :returns int :requires (> n 0))
 \(tel-theorem bounds ((i int) (d int) (n int))
   :prop (implies (> n 0) (and (<= 0 (wrap i d n)) (< (wrap i d n) n)))
   :by ((intro h) (simp wrap) (omega)))
@@ -75,7 +75,7 @@
   "`omega` falls back to grind with min, max, subtraction and division facts."
   (let ((r (tel-check-program (tel-test-read "
 \(defun mix (b tint p) (/ (+ (* b (- 100 p)) (* tint p)) 100))
-\(tel-declare mix ((b nat) (tint nat) (p nat)) nat :requires (<= p 100))
+\(tel-declare mix ((b nat) (tint nat) (p nat)) :returns nat :requires (<= p 100))
 \(tel-theorem mix-between ((b nat) (tint nat) (p nat))
   :prop (implies (<= p 100)
                  (and (<= (min b tint) (mix b tint p))

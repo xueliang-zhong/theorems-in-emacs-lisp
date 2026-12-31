@@ -144,7 +144,7 @@ POS is a buffer position or (LINE . COLUMN)."
       (when (>= cases 4)
         (format "grind explored %d cases; split with (cases ...) or (by-cases ...) first"
                 cases)))))
-(tel-declare tel--grind-hint ((text string)) (or null string))
+(tel-declare tel--grind-hint ((text string)) :returns (or null string))
 
 (tel-theorem grind-hint-nonmatching ((text string))
   :prop (implies (not (string-match-p "grind.*failed" text))
@@ -219,7 +219,7 @@ Return an alist of (NAME PROBLEM AXIOMS)."
   "Return the Lean TEXT with the NAMESPACE prefix removed."
   (and text (string-replace (concat namespace ".") "" text)))
 (tel-declare tel--without-namespace
-  ((text (or null string)) (namespace string)) (or null string))
+  ((text (or null string)) (namespace string)) :returns (or null string))
 
 (tel-theorem without-namespace-nil ((namespace string))
   :prop (null (tel--without-namespace nil namespace))
@@ -228,13 +228,13 @@ Return an alist of (NAME PROBLEM AXIOMS)."
 (defun tel--plain-lean-name (lean)
   "Return the Lean name LEAN without French quotes."
   (string-replace "»" "" (string-replace "«" "" lean)))
-(tel-declare tel--plain-lean-name ((lean string)) string)
+(tel-declare tel--plain-lean-name ((lean string)) :returns string)
 
 (defun tel--disallowed (axioms)
   "Return those of AXIOMS that are not in `tel-allowed-axioms'."
   (seq-remove (lambda (a) (member a tel-allowed-axioms)) axioms))
 
-(tel-declare tel--disallowed ((axioms (list string))) (list string))
+(tel-declare tel--disallowed ((axioms (list string))) :returns (list string))
 
 (tel-theorem disallowed-members ((a string) (axioms (list string)))
   :prop (iff (member a (tel--disallowed axioms))
@@ -252,7 +252,7 @@ and the AXIOMS that the theorem uses.  Return nil if nothing is."
                  (string-join (tel--disallowed axioms) ", ")))))
 
 (tel-declare tel--axiom-problem ((problem (or null string)) (axioms (list string)))
-  (or null string))
+  :returns (or null string))
 
 ;; What a pass rests on: tel accepts a theorem only if every axiom that it
 ;; uses is one of Lean's standard three.
@@ -303,7 +303,7 @@ and the AXIOMS that the theorem uses.  Return nil if nothing is."
   "Return what is wrong with a theorem, given PROBLEM and AXIOMS."
   (tel--axiom-problem problem axioms))
 (tel-declare tel--judge ((problem (or null string)) (axioms (list string)))
-  (or null string))
+  :returns (or null string))
 
 (tel-theorem judge-is-axiom-problem ((problem (or null string)) (axioms (list string)))
   :prop (equal (tel--judge problem axioms)
@@ -392,7 +392,7 @@ Return (STATUSES . DIAGNOSTICS); STATUSES maps items to (STATUS . AXIOMS)."
         (cons (car sorted) (tel--insert-keyed item (cdr sorted)))))))
 (tel-declare tel--insert-keyed
   ((item (cons (cons nat nat) a)) (sorted (list (cons (cons nat nat) a))))
-  (list (cons (cons nat nat) a))
+  :returns (list (cons (cons nat nat) a))
   :types (a) :termination-by (length sorted))
 
 (defun tel--sort-keyed-1 (items sorted)
@@ -401,7 +401,7 @@ Return (STATUSES . DIAGNOSTICS); STATUSES maps items to (STATUS . AXIOMS)."
     (tel--sort-keyed-1 (cdr items) (tel--insert-keyed (car items) sorted))))
 (tel-declare tel--sort-keyed-1
   ((items (list (cons (cons nat nat) a))) (sorted (list (cons (cons nat nat) a))))
-  (list (cons (cons nat nat) a))
+  :returns (list (cons (cons nat nat) a))
   :types (a) :termination-by (length items))
 
 (defun tel--sort-keyed (items)
@@ -409,7 +409,7 @@ Return (STATUSES . DIAGNOSTICS); STATUSES maps items to (STATUS . AXIOMS)."
   (tel--sort-keyed-1 items nil))
 (tel-declare tel--sort-keyed
   ((items (list (cons (cons nat nat) a))))
-  (list (cons (cons nat nat) a))
+  :returns (list (cons (cons nat nat) a))
   :types (a))
 
 (tel-theorem sort-keyed-empty ()
@@ -709,7 +709,7 @@ and :other-facts for :using facts that are not theorems."
               (if (= (length others) 1) "" "s") (string-join others ", ")))
      (t "via :using"))))
 (tel-declare tel--obligation-support-text
-  ((support string) (theorems (list string)) (others (list string))) string)
+  ((support string) (theorems (list string)) (others (list string))) :returns string)
 
 (tel-theorem obligation-support-auto ((theorems (list string)) (others (list string)))
   :prop (equal (tel--obligation-support-text "auto" theorems others)

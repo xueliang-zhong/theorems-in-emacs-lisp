@@ -191,7 +191,7 @@ With ONLY, a symbol, those of that function alone."
       (if (>= i n) nil
         (cons (nth (/ (* i (length items)) n) items) (next (+ i 1)))))))
 
-(tel-declare tel--spread ((items (list a)) (n (or null nat))) (list a)
+(tel-declare tel--spread ((items (list a)) (n (or null nat))) :returns (list a)
   :types (a)
   :loops ((next ((i nat)) (list a)
                 :requires (and n (< n (length items)))

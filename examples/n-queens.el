@@ -31,7 +31,7 @@
          (not (= (+ col dist) (car rest)))
          (not (= col (+ (car rest) dist)))
          (queens-fits col (+ dist 1) (cdr rest)))))
-(tel-declare queens-fits ((col nat) (dist nat) (rest (list nat))) bool
+(tel-declare queens-fits ((col nat) (dist nat) (rest (list nat))) :returns bool
   :termination-by (length rest))
 
 (defun queens-safe (qs)
@@ -40,7 +40,7 @@
       t
     (and (queens-fits (car qs) 1 (cdr qs))
          (queens-safe (cdr qs)))))
-(tel-declare queens-safe ((qs (list nat))) bool
+(tel-declare queens-safe ((qs (list nat))) :returns bool
   :termination-by (length qs))
 
 (defun queens-below (n qs)
@@ -49,7 +49,7 @@
       t
     (and (< (car qs) n)
          (queens-below n (cdr qs)))))
-(tel-declare queens-below ((n nat) (qs (list nat))) bool
+(tel-declare queens-below ((n nat) (qs (list nat))) :returns bool
   :termination-by (length qs))
 
 (defun queens-solution-p (n qs)
@@ -57,7 +57,7 @@
   (and (= (length qs) n)
        (queens-below n qs)
        (queens-safe qs)))
-(tel-declare queens-solution-p ((n nat) (qs (list nat))) bool)
+(tel-declare queens-solution-p ((n nat) (qs (list nat))) :returns bool)
 
 ;;;; What the checkers mean
 

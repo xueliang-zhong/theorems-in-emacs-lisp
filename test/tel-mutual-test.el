@@ -5,20 +5,20 @@
 
 (defconst tel-test-mutual "
 \(defun ev (n) (if (= n 0) t (od (- n 1))))
-\(tel-declare ev ((n nat)) bool :termination-by n)
+\(tel-declare ev ((n nat)) :returns bool :termination-by n)
 \(defun od (n) (if (= n 0) nil (ev (- n 1))))
-\(tel-declare od ((n nat)) bool :termination-by n)
+\(tel-declare od ((n nat)) :returns bool :termination-by n)
 \(tel-type entry (or (tag nat) (section string (list entry))))
 \(defun flat (e) (pcase e (`(tag ,n) (list n)) (`(section ,_ ,es) (flats es))))
 \(defun flats (es) (pcase es ('nil nil) (`(,e . ,rest) (append (flat e) (flats rest)))))
-\(tel-declare flat ((e entry)) (list nat))
-\(tel-declare flats ((es (list entry))) (list nat))
+\(tel-declare flat ((e entry)) :returns (list nat))
+\(tel-declare flats ((es (list entry))) :returns (list nat))
 \(defun tags (e) (pcase e (`(tag ,_) 1) (`(section ,_ ,es) (tags* es))))
 \(defun tags* (es) (pcase es (`(,e . ,rest) (+ (tags e) (tags* rest))) (_ 0)))
-\(tel-declare tags ((e entry)) nat)
-\(tel-declare tags* ((es (list entry))) nat)
+\(tel-declare tags ((e entry)) :returns nat)
+\(tel-declare tags* ((es (list entry))) :returns nat)
 \(defun ends (xs) (pcase xs (`(,a) (list a)) (`(,a . ,rest) (cons a (last rest))) (_ '(0))))
-\(tel-declare ends ((xs (list nat))) (list nat))"
+\(tel-declare ends ((xs (list nat))) :returns (list nat))"
   "Functions that call each other, and a type with lists of itself.")
 
 (ert-deftest tel-mutual-agrees-with-emacs ()
@@ -52,13 +52,13 @@
   (pcase-dolist
       (`(,text ,message)
        '(("(defun f (n) (if (= n 0) 0 (g (- n 1)))) (defun g (n) (if (= n 0) 0 (f (- n 1))))
-(tel-declare f ((n nat)) nat :termination-by n) (tel-declare g ((n nat)) nat)"
+(tel-declare f ((n nat)) :returns nat :termination-by n) (tel-declare g ((n nat)) :returns nat)"
           "g needs :termination-by, since f has it")
-         ("(defun f (n) (g n)) (defun g (n) n) (tel-declare f ((n nat)) nat) (tel-declare g ((n nat)) nat)"
+         ("(defun f (n) (g n)) (defun g (n) n) (tel-declare f ((n nat)) :returns nat) (tel-declare g ((n nat)) :returns nat)"
           "g needs a tel-declare before this use")
-         ("(defun f (n) n) (tel-declare f ((n nat)) nat) (tel-theorem a () :prop t :by (mutual-induction f))"
+         ("(defun f (n) n) (tel-declare f ((n nat)) :returns nat) (tel-theorem a () :prop t :by (mutual-induction f))"
           "is not one of several")
-         ("(tel-type e (or a (b (list e)))) (defun f (x y) (equal x y)) (tel-declare f ((x e) (y e)) bool)"
+         ("(tel-type e (or a (b (list e)))) (defun f (x y) (equal x y)) (tel-declare f ((x e) (y e)) :returns bool)"
           "contains lists of itself")))
     (let ((errors (tel-test-errors text)))
       (should errors)

@@ -12,7 +12,7 @@
   (if (null xs)
       0
     (+ (car xs) (degree-sum (cdr xs)))))
-(tel-declare degree-sum ((xs (list nat))) nat :termination-by (length xs))
+(tel-declare degree-sum ((xs (list nat))) :returns nat :termination-by (length xs))
 
 (defun odd-degree-count (xs)
   "Return how many entries of XS are odd."
@@ -21,7 +21,7 @@
     (if (= (% (car xs) 2) 1)
         (+ 1 (odd-degree-count (cdr xs)))
       (odd-degree-count (cdr xs)))))
-(tel-declare odd-degree-count ((xs (list nat))) nat :termination-by (length xs))
+(tel-declare odd-degree-count ((xs (list nat))) :returns nat :termination-by (length xs))
 
 (tel-theorem handshaking-parity ((xs (list nat)))
   :prop (= (% (degree-sum xs) 2) (% (odd-degree-count xs) 2))

@@ -47,7 +47,7 @@ Exit codes: 0 every theorem is proved, 1 a theorem failed or is incomplete,
 (defun tel-cli--positive-number-p (value)
   "Return non-nil when VALUE is a decimal string for a positive number."
   (and (string-match-p "\\`[0-9]*[1-9][0-9]*\\'" value) t))
-(tel-declare tel-cli--positive-number-p ((value string)) bool)
+(tel-declare tel-cli--positive-number-p ((value string)) :returns bool)
 
 (tel-theorem positive-number-examples ()
   :prop (and (tel-cli--positive-number-p "1")
@@ -91,7 +91,7 @@ Exit codes: 0 every theorem is proved, 1 a theorem failed or is incomplete,
 (tel-declare tel-cli--parse-args
   ((rest (list string)) (flags (list (cons string bool)))
    (options (list (cons string string))) (files (list string)))
-  parse-result
+  :returns parse-result
   :termination-by (length rest))
 
 (defun tel-cli--parse (args flags)
@@ -100,7 +100,7 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
   (tel-cli--parse-args args flags nil nil))
 (tel-declare tel-cli--parse
   ((args (list string)) (flags (list (cons string bool))))
-  parse-result)
+  :returns parse-result)
 
 (tel-theorem parse-no-args ((flags (list (cons string bool))))
   :prop (equal (tel-cli--parse nil flags) (list 'err "no file given"))
@@ -209,7 +209,7 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
   "Return the number whose decimal character codes are DIGITS."
   (if (null digits) 0
     (+ (* 10 (tel-cli--digits-value (cdr digits))) (max 0 (- (car digits) 48)))))
-(tel-declare tel-cli--digits-value ((digits (list nat))) nat
+(tel-declare tel-cli--digits-value ((digits (list nat))) :returns nat
   :termination-by (length digits))
 
 (tel-theorem digits-value-empty ()
@@ -240,7 +240,7 @@ FLAGS is an alist of (FLAG . TAKES-VALUE)."
       fallback)))
 (tel-declare tel-cli--natural-or-nil
   ((options (list (cons string string))) (flag string) (fallback nat))
-  (or null nat))
+  :returns (or null nat))
 
 (tel-theorem natural-or-nil-absent ((flag string) (fallback nat))
   :prop (equal (tel-cli--natural-or-nil nil flag fallback) fallback)

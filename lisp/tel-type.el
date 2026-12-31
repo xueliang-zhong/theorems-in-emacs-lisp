@@ -184,17 +184,17 @@ That is so for a type with lists of itself, and for functions."
 (defun tel--list-type-p (type)
   "Return non-nil if TYPE is a list type."
   (pcase type (`(list ,_) t) (_ nil)))
-(tel-declare tel--list-type-p ((type (or null tel-ty))) bool)
+(tel-declare tel--list-type-p ((type (or null tel-ty))) :returns bool)
 
 (defun tel--option-type-p (type)
   "Return non-nil if TYPE is (or null T)."
   (pcase type (`(or null ,_) t) (_ nil)))
-(tel-declare tel--option-type-p ((type (or null tel-ty))) bool)
+(tel-declare tel--option-type-p ((type (or null tel-ty))) :returns bool)
 
 (defun tel--strip (type)
   "Return T if TYPE is (or null T), and otherwise TYPE."
   (pcase type (`(or null ,inner) inner) (_ type)))
-(tel-declare tel--strip ((type (or null tel-ty))) (or null tel-ty))
+(tel-declare tel--strip ((type (or null tel-ty))) :returns (or null tel-ty))
 
 (defun tel--without-nil-p (type)
   "Return non-nil if nil is not a value of TYPE."
@@ -203,7 +203,7 @@ That is so for a type with lists of itself, and for functions."
     ((or `(list ,_) `(or ,_ ,_) `(function ,_ ,_) `(lean ,_)) nil)
     ;; Numbers, strings, pairs, and the types of the file.
     (_ t)))
-(tel-declare tel--without-nil-p ((type (or null tel-ty))) bool)
+(tel-declare tel--without-nil-p ((type (or null tel-ty))) :returns bool)
 
 (tel-theorem list-type ((type (or null tel-ty)))
   :prop (iff (tel--list-type-p type)
@@ -273,7 +273,7 @@ IN-STATEMENT permits prop, expr and (lean TEXT), which no Elisp value has."
   (pcase type
     ((or 'nat 'int) "0") ('bool "false") ('string "\"\"")
     (`(list ,_) "[]") (`(or ,_ ,_) "none") (_ "default")))
-(tel-declare tel--default ((type (or null tel-ty))) string)
+(tel-declare tel--default ((type (or null tel-ty))) :returns string)
 
 (tel-theorem default-examples ()
   :prop (and (equal (tel--default 'nat) "0")
@@ -304,7 +304,7 @@ IN-STATEMENT permits prop, expr and (lean TEXT), which no Elisp value has."
 (defun tel--join-null (type)
   "Return the type of a value that is nil or of TYPE."
   (if (tel--without-nil-p type) (list 'or 'null type) type))
-(tel-declare tel--join-null ((type tel-ty)) tel-ty)
+(tel-declare tel--join-null ((type tel-ty)) :returns tel-ty)
 
 (defun tel--join (a b)
   "Return the smallest type that covers A and B; nil means unknown.
@@ -332,7 +332,7 @@ The type `null' is that of nil itself, which fits several types."
              (`(cons ,g ,h) (list 'cons (tel--join e g) (tel--join f h)))
              (_ a)))
           (_ a)))))))
-(tel-declare tel--join ((a (or null tel-ty)) (b (or null tel-ty))) (or null tel-ty))
+(tel-declare tel--join ((a (or null tel-ty)) (b (or null tel-ty))) :returns (or null tel-ty))
 
 (tel-theorem join-examples ()
   :prop (and (equal (tel--join 'nat 'int) 'int) (equal (tel--join 'int 'nat) 'int)
@@ -398,7 +398,7 @@ The type `null' is that of nil itself, which fits several types."
 (defun tel--elem (type)
   "Return the element type of the list TYPE, or nil."
   (pcase type (`(list ,e) e) (_ nil)))
-(tel-declare tel--elem ((type (or null tel-ty))) (or null tel-ty))
+(tel-declare tel--elem ((type (or null tel-ty))) :returns (or null tel-ty))
 
 (defun tel--known-type (type)
   "Return non-nil if TYPE has no unknown part."
@@ -409,14 +409,14 @@ The type `null' is that of nil itself, which fits several types."
     (`(or null ,e) (tel--known-type e))
     (`(function ,args ,result) (and (tel--known-types args) (tel--known-type result)))
     (_ t)))
-(tel-declare tel--known-type ((type (or null tel-ty))) bool)
+(tel-declare tel--known-type ((type (or null tel-ty))) :returns bool)
 
 (defun tel--known-types (types)
   "Return non-nil if no type in TYPES has an unknown part."
   (pcase types
     ('nil t)
     (`(,type . ,rest) (and (tel--known-type type) (tel--known-types rest)))))
-(tel-declare tel--known-types ((types (list (or null tel-ty)))) bool)
+(tel-declare tel--known-types ((types (list (or null tel-ty)))) :returns bool)
 
 (tel-theorem known-types-every ((types (list (or null tel-ty))))
   :prop (equal (tel--known-types types) (cl-every #'tel--known-type types))
@@ -472,7 +472,7 @@ Return their names.  They last as long as the binding of
   (mapcar (lambda (lean)
             (format "{%s : Type} [DecidableEq %s] [Inhabited %s]" lean lean lean))
           leans))
-(tel-declare tel--param-binders ((leans (list string))) (list string))
+(tel-declare tel--param-binders ((leans (list string))) :returns (list string))
 
 (tel-theorem param-binders-empty ()
   :prop (null (tel--param-binders nil))
@@ -867,7 +867,7 @@ ARG-TYPES and RESULT-TYPE are the types of the tel-declare in FORM."
                              "the ftype and tel-declare disagree on argument %d of %s: ftype says %s, tel-declare says %s"
                              index name (tel--show emacs-arg) (tel--type-name tel-arg)))
       (unless (tel--ftype-return-compatible-p norm-result result-type)
-        (tel--fail (nth 3 form)
+        (tel--fail (nth 4 form)
                    "the ftype and tel-declare disagree on the return type of %s: ftype says %s, tel-declare says %s"
                    name (tel--show emacs-result) (tel--type-name result-type))))))
 

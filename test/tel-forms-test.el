@@ -4,7 +4,7 @@
 (require 'tel)
 
 (ert-deftest tel-forms-expand-to-nil ()
-  (dolist (form '((tel-declare f ((n nat)) nat :termination-by n)
+  (dolist (form '((tel-declare f ((n nat)) :returns nat :termination-by n)
                   (tel-theorem th ((n nat)) :prop (= n n) :by-lean "rfl")
                   (tel-lean "def x := 1")))
     (should (null (macroexpand form)))))

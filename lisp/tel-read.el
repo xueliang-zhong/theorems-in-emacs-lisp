@@ -170,7 +170,7 @@ comes as `tel--expand-loops' left it."
 (defun tel--using-lines (facts)
   "Return Lean lines that put FACT texts in a proof's context."
   (mapcar (lambda (f) (concat "have := " f)) facts))
-(tel-declare tel--using-lines ((facts (list string))) (list string))
+(tel-declare tel--using-lines ((facts (list string))) :returns (list string))
 
 (tel-theorem using-lines-example ()
   :prop (equal (tel--using-lines (list "foo")) (list "have := foo"))
@@ -186,12 +186,14 @@ Make the function known, and return a function of no arguments that
 translates its body to an item.  Mutually recursive functions need all
 their types before any of their bodies."
   (tel--proper-list form)
-  (unless (and (>= (length form) 4) (symbolp (nth 1 form)) (nth 1 form))
-    (tel--fail form "expected (tel-declare NAME ARGS TYPE [:types (A...)] [:requires P] \
+  (unless (and (>= (length form) 5) (symbolp (nth 1 form)) (nth 1 form))
+    (tel--fail form "expected (tel-declare NAME ARGS :returns TYPE [:types (A...)] [:requires P] \
 [:termination-by T] [:using (FACT...)])"))
   (let* ((name (bare-symbol (nth 1 form)))
          (tel--sides nil)
-         (options (tel--options form (nthcdr 4 form) '(:requires :termination-by :using :types)))
+         (options (tel--options form (nthcdr 3 form)
+                                '(:returns :requires :termination-by :using :types)))
+         (returns (assq :returns options))
          (tel--named-types tel--named-types)
          (type-params (tel--declare-params (cddr (assq :types options))))
          (named-types tel--named-types)
@@ -201,10 +203,13 @@ their types before any of their bodies."
          (definition (tel--find-defun name forms form))
          (original (tel--find-defun name forms form t))
          (ftypes (tel--defun-ftypes name forms)))
+    (unless returns
+      (tel--fail form "expected (tel-declare NAME ARGS :returns TYPE [:types (A...)] [:requires P] \
+[:termination-by T] [:using (FACT...)])"))
     (when (or (memq name tel--operators) (tel--struct-function name))
       (tel--fail form "%s is built in" name))
     (pcase-let* ((`(,def-pos ,arglist . ,body) definition)
-                 (type (tel--parse-type (nth 3 form)))
+                 (type (tel--parse-type (cddr returns)))
                  (lean-name (tel--define-name (nth 1 form) form))
                  (`(,env . ,value-binders) (tel--bind-args (nth 2 form) nil nil))
                  (binders (append (tel--param-binders (mapcar #'tel--lean-type type-params)) value-binders))
@@ -364,7 +369,7 @@ together, when the last of them is declared; before that, return nil."
 (defun tel--loop-symbol (function loop)
   "Return the name of the LOOP of FUNCTION."
   (concat function "/" loop))
-(tel-declare tel--loop-symbol ((function string) (loop string)) string)
+(tel-declare tel--loop-symbol ((function string) (loop string)) :returns string)
 
 (tel-theorem loop-symbol-example ()
   :prop (equal (tel--loop-symbol "f" "next") "f/next")
@@ -411,12 +416,12 @@ Set `tel--loop-bodies' for the functions that use them."
                                    form (cdr found)
                                    (or clobbers
                                        (setq clobbers (tel--match-clobbering-functions forms))))))
-             (loops (and declare (or (plist-member (nthcdr 4 form) :loops) expanded))))
+             (loops (and declare (or (plist-member (nthcdr 3 form) :loops) expanded))))
         (if (not loops) (push (cons pos form) out)
           (let* ((name (bare-symbol (nth 1 form)))
                  (args (nth 2 form))
                  (outer (mapcar (lambda (a) (car-safe a)) (and (proper-list-p args) args)))
-                 (written (plist-get (nthcdr 4 form) :loops))
+                 (written (plist-get (nthcdr 3 form) :loops))
                  ;; (NAME OPTION...) gives the options of a loop that
                  ;; tel--expand-statements made.
                  (short (cl-remove-if-not (lambda (s) (and (consp s) (keywordp (car-safe (cdr s)))))
@@ -425,7 +430,7 @@ Set `tel--loop-bodies' for the functions that use them."
                                 (if (proper-list-p written)
                                     (cl-set-difference written short)
                                   written)))
-                 (options (let ((o (nthcdr 4 form)) kept)
+                 (options (let ((o (nthcdr 3 form)) kept)
                             (while o
                               (unless (memq (car o) '(:loops :locals))
                                 (push (car o) kept) (push (cadr o) kept))
@@ -475,7 +480,8 @@ Set `tel--loop-bodies' for the functions that use them."
                                                            symbol outer)))
                              generated)
                        ;; A loop has the type parameters of its function.
-                       (push (cons pos `(tel-declare ,symbol (,@args ,@vars) ,type ,@loop-options
+                       (push (cons pos `(tel-declare ,symbol (,@args ,@vars) :returns ,type
+                                                     ,@loop-options
                                                      ,@(and (plist-member options :types)
                                                             (not (plist-member loop-options :types))
                                                             (list :types (plist-get options :types)))))
@@ -489,7 +495,7 @@ Set `tel--loop-bodies' for the functions that use them."
             ;; The loops first, in their order, then the function.
             (setq out (append (seq-filter (lambda (e) (eq (cadr e) 'tel-declare)) generated) out))
             (setq out (append (seq-filter (lambda (e) (eq (cadr e) 'defun)) generated) out))
-            (push (cons pos `(,@(seq-take form 4) ,@options)) out)))))
+            (push (cons pos `(,@(seq-take form 3) ,@options)) out)))))
     (nreverse out)))
 
 (defun tel--defined-constants (forms)
@@ -771,7 +777,7 @@ FORMS are all forms of the file."
 (defun tel-side-name (name n)
   "Return the Elisp-level name of side condition N of function NAME."
   (format "tel-side:%s:%d" name n))
-(tel-declare tel-side-name ((name string) (n nat)) string)
+(tel-declare tel-side-name ((name string) (n nat)) :returns string)
 
 (tel-theorem side-name-example ()
   :prop (equal (tel-side-name "f" 2) "tel-side:f:2")
@@ -793,7 +799,7 @@ The facts of :using are about the arguments, so these are named first."
             (mapconcat (lambda (l) (concat "  " l "\n")) using "")
             "  first | omega | grind [List.length_eq_zero_iff] | (simp_all; done)")))
 (tel-declare tel--side-proof-of
-  ((using (list string)) (parameters (list string))) string)
+  ((using (list string)) (parameters (list string))) :returns string)
 
 (tel-theorem side-proof-no-using ((parameters (list string)))
   :prop (equal (tel--side-proof-of nil parameters) tel--side-proof)
@@ -815,7 +821,7 @@ TERMINATION and USING are its line texts and facts."
 (tel-declare tel--item-texts
   ((head (or null string)) (is-theorem bool) (is-declare bool)
    (proof (list string)) (termination (list string)) (using (list string)))
-  (list string))
+  :returns (list string))
 
 (tel-theorem item-texts-empty ()
   :prop (equal (tel--item-texts nil nil nil nil nil nil) (list ""))
@@ -826,7 +832,7 @@ TERMINATION and USING are its line texts and facts."
   (cl-some (lambda (text)
              (cl-some (lambda (mark) (and (string-search mark text) t)) marks))
            texts))
-(tel-declare tel--text-mentions-p ((marks (list string)) (texts (list string))) bool)
+(tel-declare tel--text-mentions-p ((marks (list string)) (texts (list string))) :returns bool)
 
 (tel-theorem mentions-text-no-marks ((texts (list string)))
   :prop (not (tel--text-mentions-p nil texts))
@@ -928,7 +934,7 @@ patterns.")
     (while (string-match "'\\(?:\\\\.\\|[^'\\\\]\\)'" chars i)
       (setq count (1+ count) i (or (match-end 0) i)))
     count))
-(tel-declare tel--affix-count ((chars string)) nat
+(tel-declare tel--affix-count ((chars string)) :returns nat
   :loops ((while :requires (<= i (length chars))
                 :termination-by (max 0 (- (length chars) i)))))
 
@@ -956,7 +962,7 @@ grind_pattern «tel:affix:%d» => %s.is%sOf s.toList
 (tel-declare tel--affix-text
   ((text string) (seen (list (cons (or null string) (or null string))))
    (out (list string)) (n nat))
-  (cons (list string) (cons (list (cons (or null string) (or null string))) nat))
+  :returns (cons (list string) (cons (list (cons (or null string) (or null string))) nat))
   :loops ((while :requires (<= start (length text))
                 :termination-by (max 0 (- (length text) start)))))
 
@@ -970,14 +976,14 @@ Return (OUT SEEN . N)."
 (tel-declare tel--affix-texts
   ((texts (list string)) (seen (list (cons (or null string) (or null string))))
    (out (list string)) (n nat))
-  (cons (list string) (cons (list (cons (or null string) (or null string))) nat))
+  :returns (cons (list string) (cons (list (cons (or null string) (or null string))) nat))
   :termination-by (length texts))
 
 (defun tel--affix-facts (texts)
   "Return Lean text for affix literals found in declaration TEXTS."
   (let ((state (tel--affix-texts texts nil nil 0)))
     (string-join (reverse (car state)) "\n")))
-(tel-declare tel--affix-facts ((texts (list string))) string)
+(tel-declare tel--affix-facts ((texts (list string))) :returns string)
 
 (tel-theorem affix-facts-empty ()
   :prop (equal (tel--affix-facts nil) "")
@@ -1068,7 +1074,7 @@ Try at most FUEL matches."
 (tel-declare tel--regexp-matches-1
   ((text string) (out (list (cons (or null string) (or null string))))
    (start nat) (fuel nat))
-  (list (cons (or null string) (or null string)))
+  :returns (list (cons (or null string) (or null string)))
   :requires (<= start (length text))
   :termination-by fuel)
 
@@ -1076,7 +1082,7 @@ Try at most FUEL matches."
   "Return (LITERAL . FOLD) pairs of Tel.Match.data calls in TEXT."
   (reverse (tel--regexp-matches-1 text nil 0 (1+ (length text)))))
 (tel-declare tel--regexp-matches ((text string))
-  (list (cons (or null string) (or null string))))
+  :returns (list (cons (or null string) (or null string))))
 
 (tel-theorem regexp-matches-empty ()
   :prop (null (tel--regexp-matches ""))
@@ -1091,7 +1097,7 @@ Try at most FUEL matches."
 grind_pattern «tel:regexp:%d» => Tel.Match.data %s %s s start
 " n lit fold lit fold n lit fold))
 (tel-declare tel--regexp-fact-text
-  ((n nat) (lit string) (fold string)) string)
+  ((n nat) (lit string) (fold string)) :returns string)
 
 (defun tel--texts-match-p (texts head-tail)
   "Return non-nil if one of TEXTS matches the selected literal pattern.
@@ -1103,7 +1109,7 @@ When HEAD-TAIL is non-nil, match `headD` or `tail`; otherwise match `match `."
         t
       (tel--texts-match-p (cdr texts) head-tail))))
 (tel-declare tel--texts-match-p
-  ((texts (list string)) (head-tail bool)) bool
+  ((texts (list string)) (head-tail bool)) :returns bool
   :termination-by (length texts))
 
 (tel-theorem texts-match-p-empty ((head-tail bool))

@@ -129,7 +129,7 @@ def x := 1\")")))))
   "A defconst with a literal value stands for that value."
   (let ((p (tel-test-read "(defconst allowed '(\"a\" \"b\") \"Doc.\")
 \(defconst limit 10)
-\(defun ok (x n) (and (member x allowed) (< n limit))) (tel-declare ok ((x string) (n nat)) bool)
+\(defun ok (x n) (and (member x allowed) (< n limit))) (tel-declare ok ((x string) (n nat)) :returns bool)
 \(tel-theorem a () :prop (member \"a\" allowed) :by (decide))")))
     (should (equal (tel-program-errors p) nil))
     (should (string-search "decide (x ∈ [\"a\", \"b\"] ∧ n < 10)" (car (tel-generate p)))))
