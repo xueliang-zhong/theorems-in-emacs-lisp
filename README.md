@@ -49,33 +49,17 @@ under a condition, `tel` proves the condition or reports an error: `(- n 1)` on
 `nat` must not go below zero, a divisor must not be zero, and `(car xs)` needs a
 non-empty list. A precondition goes in `:requires`, and callers must meet it.
 
-### Emacs 30 function types
+### Emacs 30 function types (optional)
 
-The functions in `examples/` also carry Emacs 30's native `ftype`
-declarations, beside their `tel-declare`s:
-
-```elisp
-(defun power-of-two (n)
-  (declare (ftype (function (natnum) (integer 1 *))))
-  ...)
-```
-
-Emacs uses these declarations for `C-h f` and native compilation.  They
-can state ranges such as `(integer 1 *)` and `(integer 0 180)`
-(`natnum` is short for `(integer 0 *)`), return
-sets such as `(member -1 1)`, and non-zero arguments such as
-`(and integer (not (member 0)))`.
-
-`bin/tel check` compares an inline `ftype` with the `tel-declare` of the
-same function and reports an error if their argument or return types
-disagree.  Compatible refinements are allowed: a narrower input range
-such as `(integer 1 *)` for `nat`, a stronger return type such as
-`(member -1 1)` for `int`, Emacs's coarse `list` for `(list nat)`, or
-`symbol` for a variant whose cases are symbols and `:other`.
-The `ftype` checks the interface; proofs and mutation testing still use
-`tel-declare` and `tel-theorem`.  Every function with a `tel-declare` in
-`lisp/` also carries a matching `ftype`; `ftype` remains optional for
-other functions.
+TEL's own files and examples use only `tel-declare`.  If a `defun` also
+carries Emacs 30's native `(declare (ftype ...))`, `bin/tel check`
+compares it with the `tel-declare` of the same function and reports an
+error if their argument or return types disagree.  Compatible
+refinements are allowed: a narrower input range such as `(integer 1 *)`
+for `nat`, a stronger return type such as `(member -1 1)` for `int`,
+Emacs's coarse `list` for `(list nat)`, or `symbol` for a variant whose
+cases are symbols and `:other`.  `ftype` is optional; `tel-declare` is
+the declaration used by proofs and mutation testing.
 
 ### Types
 

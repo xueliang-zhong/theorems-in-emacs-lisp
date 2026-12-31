@@ -33,7 +33,6 @@
 (defun liouville-least-factor (n)
   "Return the least divisor of N from 2 on, or N if there is none.
 Trial division stops at the square root."
-  (declare (ftype (function (natnum) natnum)))
   (named-let next ((d 2))
     (cond ((>= d n) n)
           ((> (* d d) n) n)
@@ -94,19 +93,16 @@ Trial division stops at the square root."
   :by ((intro h a b c) (have s :from (least-factor-spec n h)) (grind)))
 
 (defun liouville-prime-p (p)
-  (declare (ftype (function (natnum) boolean)))
   (and (<= 2 p) (= (liouville-least-factor p) p)))
 (tel-declare liouville-prime-p ((p nat)) bool)
 
 ;;;; Omega and lambda
 
 (defun liouville-omega-count (n)
-  (declare (ftype (function (natnum) natnum)))
   (if (<= n 1) 0 (+ 1 (liouville-omega-count (/ n (liouville-least-factor n))))))
 (tel-declare liouville-omega-count ((n nat)) nat :termination-by n :using ((least-factor-at-least-two n)))
 
 (defun liouville (n)
-  (declare (ftype (function (natnum) (member -1 1))))
   (if (= (% (liouville-omega-count n) 2) 0) 1 -1))
 (tel-declare liouville ((n nat)) int)
 
@@ -214,16 +210,13 @@ Trial division stops at the square root."
 ;;;; Infinitely many N at once
 
 (defun liouville-both-odd (a b)
-  (declare (ftype (function (natnum natnum) boolean)))
   (and (= (liouville a) -1) (= (liouville b) -1)))
 (tel-declare liouville-both-odd ((a nat) (b nat)) bool)
 (defun liouville-both-even (a b)
-  (declare (ftype (function (natnum natnum) boolean)))
   (and (= (liouville a) 1) (= (liouville b) 1)))
 (tel-declare liouville-both-even ((a nat) (b nat)) bool)
 
 (defun liouville-split-p (n a b)
-  (declare (ftype (function (natnum natnum natnum) boolean)))
   (and (= (+ a b) n) (<= 1 a) (<= 1 b) (liouville-both-odd a b)))
 (tel-declare liouville-split-p ((n nat) (a nat) (b nat)) bool)
 
@@ -268,7 +261,6 @@ Trial division stops at the square root."
 
 (defun liouville-has-split (n)
   "Return t if N is a + b with a, b > 0 and both of odd Omega."
-  (declare (ftype (function (natnum) boolean)))
   (named-let next ((a 1))
     (cond ((>= a n) nil)
           ((liouville-both-odd a (- n a)) t)
@@ -278,7 +270,6 @@ Trial division stops at the square root."
 
 (defun liouville-all-split (n)
   "Return t if every even number from 4 to N has such a split."
-  (declare (ftype (function (natnum) boolean)))
   (named-let next ((m 4))
     (cond ((> m n) t)
           ((and (= (% m 2) 0) (not (liouville-has-split m))) nil)

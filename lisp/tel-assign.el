@@ -59,7 +59,6 @@ makes, which are run against Lean's."
 
 (defun tel--regex-clamped (p string)
   "Return (BEGIN . END) of the match range P clamped to STRING."
-  (declare (ftype (function (cons string) cons)))
   (let* ((end (min (cdr p) (length string))) (begin (min (car p) end)))
     (cons begin end)))
 (tel-declare tel--regex-clamped

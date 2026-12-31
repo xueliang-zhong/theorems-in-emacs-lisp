@@ -7,7 +7,6 @@
 
 (defun sum-odd-numbers (n)
   "Return 1 + 3 + ... + (2N - 1)."
-  (declare (ftype (function (natnum) natnum)))
   (if (= n 0)
       0
     (+ (+ (* 2 (- n 1)) 1) (sum-odd-numbers (- n 1)))))

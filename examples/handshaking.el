@@ -9,7 +9,6 @@
 
 (defun degree-sum (xs)
   "Return the sum of the degrees in XS."
-  (declare (ftype (function (list) natnum)))
   (if (null xs)
       0
     (+ (car xs) (degree-sum (cdr xs)))))
@@ -17,7 +16,6 @@
 
 (defun odd-degree-count (xs)
   "Return how many entries of XS are odd."
-  (declare (ftype (function (list) natnum)))
   (if (null xs)
       0
     (if (= (% (car xs) 2) 1)

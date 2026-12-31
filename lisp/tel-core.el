@@ -195,7 +195,6 @@ Return a list with \"ok\" or the reason for rejection for each."
 
 (defun tel-core--pipeline-args (mode module prefix shard shards)
   "Return the export/import arguments of one round-trip pipeline."
-  (declare (ftype (function (string string string natnum natnum) list)))
   (list mode module prefix (number-to-string shard) (number-to-string shards)))
 (tel-declare tel-core--pipeline-args
   ((mode string) (module string) (prefix string) (shard nat) (shards nat))

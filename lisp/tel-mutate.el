@@ -186,7 +186,6 @@ With ONLY, a symbol, those of that function alone."
 
 (defun tel--spread (items n)
   "Return at most N elements of ITEMS, spread over it.  N nil means all."
-  (declare (ftype (function (list (or null natnum)) list)))
   (if (or (null n) (<= (length items) n)) items
     (named-let next ((i 0))
       (if (>= i n) nil

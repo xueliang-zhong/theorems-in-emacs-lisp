@@ -17,24 +17,12 @@
 
 (defun triangle-interior-angle (turn)
   "Return the interior angle in degrees for an exterior TURN."
-  (declare (ftype (function (natnum) (integer 0 180))))
   (max 0 (- 180 turn)))
 
 (tel-declare triangle-interior-angle ((turn nat)) nat)
 
-;; This backs the range (integer 0 180) in the ftype above.
-(tel-theorem triangle-interior-angle-range ((turn nat))
-  :prop (implies (<= turn 180)
-                 :then (and (<= 0 (triangle-interior-angle turn))
-                            (<= (triangle-interior-angle turn) 180)))
-  :by ((intro h)
-       (unfold triangle-interior-angle)
-       (constructor)
-       (all-goals (omega))))
-
 (defun triangle-turn-p (turn from to)
   "Say that TURN carries direction FROM to direction TO, modulo 360."
-  (declare (ftype (function (natnum natnum natnum) boolean)))
   (and (< 0 turn) (< turn 180)
        (= (% (+ from turn) 360) (% to 360))))
 

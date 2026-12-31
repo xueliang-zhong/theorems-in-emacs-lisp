@@ -169,7 +169,6 @@ comes as `tel--expand-loops' left it."
 
 (defun tel--using-lines (facts)
   "Return Lean lines that put FACT texts in a proof's context."
-  (declare (ftype (function (list) list)))
   (mapcar (lambda (f) (concat "have := " f)) facts))
 (tel-declare tel--using-lines ((facts (list string))) (list string))
 
@@ -364,7 +363,6 @@ together, when the last of them is declared; before that, return nil."
 
 (defun tel--loop-symbol (function loop)
   "Return the name of the LOOP of FUNCTION."
-  (declare (ftype (function (string string) string)))
   (concat function "/" loop))
 (tel-declare tel--loop-symbol ((function string) (loop string)) string)
 
@@ -772,7 +770,6 @@ FORMS are all forms of the file."
 
 (defun tel-side-name (name n)
   "Return the Elisp-level name of side condition N of function NAME."
-  (declare (ftype (function (string natnum) string)))
   (format "tel-side:%s:%d" name n))
 (tel-declare tel-side-name ((name string) (n nat)) string)
 
@@ -787,7 +784,6 @@ FORMS are all forms of the file."
 (defun tel--side-proof-of (using parameters)
   "Return the Lean proof tried for the side conditions of USING and PARAMETERS.
 The facts of :using are about the arguments, so these are named first."
-  (declare (ftype (function (list list) string)))
   (if (null using) tel--side-proof
     (concat "by\n"
             (if parameters
@@ -812,7 +808,6 @@ The facts of :using are about the arguments, so these are named first."
   "Return the pieces of Lean text that an item produces.
 HEAD is its head; IS-THEOREM and IS-DECLARE say its kind; PROOF,
 TERMINATION and USING are its line texts and facts."
-  (declare (ftype (function ((or null string) boolean boolean list list list) list)))
   (append (list (or head ""))
           (if is-theorem proof nil)
           (if is-declare termination nil)
@@ -828,7 +823,6 @@ TERMINATION and USING are its line texts and facts."
 
 (defun tel--text-mentions-p (marks texts)
   "Return non-nil when one of MARKS occurs in one of TEXTS."
-  (declare (ftype (function (list list) boolean)))
   (cl-some (lambda (text)
              (cl-some (lambda (mark) (and (string-search mark text) t)) marks))
            texts))
@@ -930,7 +924,6 @@ patterns.")
 
 (defun tel--affix-count (chars)
   "Count the quoted characters in CHARS."
-  (declare (ftype (function (string) natnum)))
   (let ((count 0) (i 0))
     (while (string-match "'\\(?:\\\\.\\|[^'\\\\]\\)'" chars i)
       (setq count (1+ count) i (or (match-end 0) i)))
@@ -942,7 +935,6 @@ patterns.")
 (defun tel--affix-text (text seen out n)
   "Collect affix facts in TEXT, extending SEEN, OUT and N.
 Return (OUT SEEN . N)."
-  (declare (ftype (function (string list list natnum) cons)))
   (let ((start 0))
     (while (string-match "\\(\\[\\(?:'\\(?:\\\\.\\|[^'\\\\]\\)'\\(?:, \\)?\\)*\\]\\)\\.is\\(Prefix\\|Suffix\\)Of"
                          text start)
@@ -971,7 +963,6 @@ grind_pattern «tel:affix:%d» => %s.is%sOf s.toList
 (defun tel--affix-texts (texts seen out n)
   "Collect affix facts from TEXTS, starting from SEEN, OUT and N.
 Return (OUT SEEN . N)."
-  (declare (ftype (function (list list list natnum) cons)))
   (if (null texts)
       (cons out (cons seen n))
     (let ((state (tel--affix-text (car texts) seen out n)))
@@ -984,7 +975,6 @@ Return (OUT SEEN . N)."
 
 (defun tel--affix-facts (texts)
   "Return Lean text for affix literals found in declaration TEXTS."
-  (declare (ftype (function (list) string)))
   (let ((state (tel--affix-texts texts nil nil 0)))
     (string-join (reverse (car state)) "\n")))
 (tel-declare tel--affix-facts ((texts (list string))) string)
@@ -1065,7 +1055,6 @@ Anything not known here counts as 0."
 (defun tel--regexp-matches-1 (text out start fuel)
   "Scan TEXT for Tel.Match.data calls, extending OUT from START.
 Try at most FUEL matches."
-  (declare (ftype (function (string list natnum natnum) list)))
   (if (= fuel 0)
       out
     (if (string-match "Tel\\.Match\\.data \\(\"\\(?:\\\\.\\|[^\"\\\\]\\)*\"\\) \\(true\\|false\\)"
@@ -1085,7 +1074,6 @@ Try at most FUEL matches."
 
 (defun tel--regexp-matches (text)
   "Return (LITERAL . FOLD) pairs of Tel.Match.data calls in TEXT."
-  (declare (ftype (function (string) list)))
   (reverse (tel--regexp-matches-1 text nil 0 (1+ (length text)))))
 (tel-declare tel--regexp-matches ((text string))
   (list (cons (or null string) (or null string))))
@@ -1096,7 +1084,6 @@ Try at most FUEL matches."
 
 (defun tel--regexp-fact-text (n lit fold)
   "Return the Lean regexp progress fact numbered N for LIT and FOLD."
-  (declare (ftype (function (natnum string string) string)))
   (format "theorem «tel:regexp:%d» (s : String) (start : Nat) :
     Tel.Match.start (Tel.Match.data %s %s s start) ≠ none →
       start < (Tel.Match.bound (Tel.Match.data %s %s s start) 0 true).getD 0 :=
@@ -1109,7 +1096,6 @@ grind_pattern «tel:regexp:%d» => Tel.Match.data %s %s s start
 (defun tel--texts-match-p (texts head-tail)
   "Return non-nil if one of TEXTS matches the selected literal pattern.
 When HEAD-TAIL is non-nil, match `headD` or `tail`; otherwise match `match `."
-  (declare (ftype (function (list boolean) boolean)))
   (if (null texts) nil
     (if (if head-tail
             (string-match-p "\\.headD\\|\\.tail" (car texts))

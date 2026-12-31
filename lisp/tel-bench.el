@@ -74,7 +74,6 @@ SAMPLE greater than 1, only every SAMPLE-th theorem is checked."
 
 (defun tel-bench--mode-label (mode)
   "Return the mode description shown in the report."
-  (declare (ftype (function (string) string)))
   (if (equal mode "A") "A, isolated" "B, full rebuild"))
 (tel-declare tel-bench--mode-label ((mode string)) string)
 
@@ -89,7 +88,6 @@ SAMPLE greater than 1, only every SAMPLE-th theorem is checked."
 
 (defun tel-bench--selection-label (sample)
   "Return the selection description for SAMPLE."
-  (declare (ftype (function (natnum) string)))
   (if (= 1 sample) "every theorem"
     (format "a sample, one theorem in %d" sample)))
 (tel-declare tel-bench--selection-label ((sample nat)) string)
@@ -105,7 +103,6 @@ SAMPLE greater than 1, only every SAMPLE-th theorem is checked."
 
 (defun tel-bench--count-category (category counts)
   "Increment CATEGORY in COUNTS."
-  (declare (ftype (function (string list) list)))
   (if (null counts)
       (list (cons category 1))
     (if (equal (car (car counts)) category)
@@ -118,7 +115,6 @@ SAMPLE greater than 1, only every SAMPLE-th theorem is checked."
 
 (defun tel-bench--count-categories (categories counts)
   "Add each of CATEGORIES to COUNTS."
-  (declare (ftype (function (list list) list)))
   (if (null categories) counts
     (tel-bench--count-categories (cdr categories)
                                  (tel-bench--count-category (car categories) counts))))
@@ -129,7 +125,6 @@ SAMPLE greater than 1, only every SAMPLE-th theorem is checked."
 
 (defun tel-bench--insert-count (entry counts)
   "Insert ENTRY into COUNTS, largest count first."
-  (declare (ftype (function (cons list) list)))
   (if (null counts) (list entry)
     (if (> (cdr entry) (cdr (car counts)))
         (cons entry counts)
@@ -141,7 +136,6 @@ SAMPLE greater than 1, only every SAMPLE-th theorem is checked."
 
 (defun tel-bench--sort-counts (counts)
   "Return COUNTS largest count first."
-  (declare (ftype (function (list) list)))
   (if (null counts) nil
     (tel-bench--insert-count (car counts) (tel-bench--sort-counts (cdr counts)))))
 (tel-declare tel-bench--sort-counts
@@ -150,7 +144,6 @@ SAMPLE greater than 1, only every SAMPLE-th theorem is checked."
 
 (defun tel-bench--categories (categories)
   "Return an alist of (CATEGORY . COUNT) for CATEGORIES, largest first."
-  (declare (ftype (function (list) list)))
   (tel-bench--sort-counts (tel-bench--count-categories categories nil)))
 (tel-declare tel-bench--categories ((categories (list string)))
   (list (cons string nat)))

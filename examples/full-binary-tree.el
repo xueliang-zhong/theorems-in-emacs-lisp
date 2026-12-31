@@ -10,7 +10,6 @@
 
 (defun tree-leaves (tr)
   "Return the number of leaves in TR."
-  (declare (ftype (function ((or (member leaf) cons)) natnum)))
   (pcase tr
     ('leaf 1)
     (`(node ,l ,r) (+ (tree-leaves l) (tree-leaves r)))))
@@ -18,7 +17,6 @@
 
 (defun tree-internal (tr)
   "Return the number of internal nodes in TR."
-  (declare (ftype (function ((or (member leaf) cons)) natnum)))
   (pcase tr
     ('leaf 0)
     (`(node ,l ,r) (+ 1 (tree-internal l) (tree-internal r)))))

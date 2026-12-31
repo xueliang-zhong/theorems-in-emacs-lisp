@@ -32,7 +32,6 @@
   "Round X to the nearest multiple of STEP, ties to even.
 X and STEP are non-negative integers in the same scale.  This models
 binary32 rounding inside one binade, with STEP the ulp in that scale."
-  (declare (ftype (function (natnum (integer 1 *)) natnum)))
   (let* ((q (/ x step))
          (r (% x step))
          (twice (* 2 r)))
@@ -45,14 +44,12 @@ binary32 rounding inside one binade, with STEP the ulp in that scale."
 
 (defun version1-p (a)
   "Model VERSION 1 for real a = A / 2^45; return t if theta >= 1e-6f."
-  (declare (ftype (function (natnum) boolean)))
   ;; Near 1e-6, ulp is 2^-43, which is step 2^2 in the scale 2^-45.
   (>= (float32-round a 4) 35184372))
 (tel-declare version1-p ((a nat)) bool)
 
 (defun version2-p (a)
   "Model VERSION 2 for real a = A / 2^45; return t if theta_squared >= 1e-12f."
-  (declare (ftype (function (natnum) boolean)))
   ;; A^2 is a^2 in the scale 2^-90.  Near 1e-12, ulp is 2^-63 = 2^27 there.
   ;; The binary32 value of 1e-12 is 2305843 / 2^61 = 2305843 * 2^29 / 2^90.
   (>= (float32-round (* a a) 134217728) 1237940034338816))

@@ -8,7 +8,6 @@
 
 (defun complete-graph-edges (n)
   "Return the number of edges in the complete graph on N vertices."
-  (declare (ftype (function (natnum) natnum)))
   (if (= n 0)
       0
     (+ (- n 1) (complete-graph-edges (- n 1)))))

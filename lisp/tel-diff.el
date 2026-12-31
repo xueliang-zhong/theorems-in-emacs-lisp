@@ -210,7 +210,6 @@ The functions see each other but do not replace anything in Emacs."
 
 (defun tel--diff-input-size (try n count)
   "Return the size budget for attempt TRY, N accepted so far, among COUNT."
-  (declare (ftype (function (natnum natnum (integer 1 *)) natnum)))
   (min 12 (/ (* 16 (max n (/ try 10))) count)))
 (tel-declare tel--diff-input-size ((try nat) (n nat) (count nat)) nat
   :requires (> count 0))

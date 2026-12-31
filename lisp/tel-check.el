@@ -137,7 +137,6 @@ POS is a buffer position or (LINE . COLUMN)."
 
 (defun tel--grind-hint (text)
   "Return a hint when a failed grind TEXT enumerated too many cases."
-  (declare (ftype (function (string) (or null string))))
   (when (string-match-p "grind.*failed" text)
     (let ((cases (cl-count-if
                   (lambda (line) (string-prefix-p "case grind" (string-trim-left line)))
@@ -218,7 +217,6 @@ Return an alist of (NAME PROBLEM AXIOMS)."
 
 (defun tel--without-namespace (text namespace)
   "Return the Lean TEXT with the NAMESPACE prefix removed."
-  (declare (ftype (function ((or null string) string) (or null string))))
   (and text (string-replace (concat namespace ".") "" text)))
 (tel-declare tel--without-namespace
   ((text (or null string)) (namespace string)) (or null string))
@@ -229,13 +227,11 @@ Return an alist of (NAME PROBLEM AXIOMS)."
 
 (defun tel--plain-lean-name (lean)
   "Return the Lean name LEAN without French quotes."
-  (declare (ftype (function (string) string)))
   (string-replace "»" "" (string-replace "«" "" lean)))
 (tel-declare tel--plain-lean-name ((lean string)) string)
 
 (defun tel--disallowed (axioms)
   "Return those of AXIOMS that are not in `tel-allowed-axioms'."
-  (declare (ftype (function (list) list)))
   (seq-remove (lambda (a) (member a tel-allowed-axioms)) axioms))
 
 (tel-declare tel--disallowed ((axioms (list string))) (list string))
@@ -249,7 +245,6 @@ Return an alist of (NAME PROBLEM AXIOMS)."
 (defun tel--axiom-problem (problem axioms)
   "Return what is wrong with a theorem, given the verifier's PROBLEM, if any,
 and the AXIOMS that the theorem uses.  Return nil if nothing is."
-  (declare (ftype (function ((or null string) list) (or null string))))
   (cond (problem problem)
         ((member "sorryAx" axioms) "incomplete: the proof depends on sorry")
         ((tel--disallowed axioms)
@@ -306,7 +301,6 @@ and the AXIOMS that the theorem uses.  Return nil if nothing is."
 
 (defun tel--judge (problem axioms)
   "Return what is wrong with a theorem, given PROBLEM and AXIOMS."
-  (declare (ftype (function ((or null string) list) (or null string))))
   (tel--axiom-problem problem axioms))
 (tel-declare tel--judge ((problem (or null string)) (axioms (list string)))
   (or null string))
@@ -390,7 +384,6 @@ Return (STATUSES . DIAGNOSTICS); STATUSES maps items to (STATUS . AXIOMS)."
 
 (defun tel--insert-keyed (item sorted)
   "Insert ITEM into SORTED by its (LINE . COLUMN) key, stably."
-  (declare (ftype (function (cons list) list)))
   (if (null sorted) (list item)
     (let ((key (car item)) (other (car (car sorted))))
       (if (or (< (car key) (car other))
@@ -404,7 +397,6 @@ Return (STATUSES . DIAGNOSTICS); STATUSES maps items to (STATUS . AXIOMS)."
 
 (defun tel--sort-keyed-1 (items sorted)
   "Insert ITEMS into SORTED by their keys, stably."
-  (declare (ftype (function (list list) list)))
   (if (null items) sorted
     (tel--sort-keyed-1 (cdr items) (tel--insert-keyed (car items) sorted))))
 (tel-declare tel--sort-keyed-1
@@ -414,7 +406,6 @@ Return (STATUSES . DIAGNOSTICS); STATUSES maps items to (STATUS . AXIOMS)."
 
 (defun tel--sort-keyed (items)
   "Return ITEMS, pairs of (LINE . COLUMN) key and value, sorted stably."
-  (declare (ftype (function (list) list)))
   (tel--sort-keyed-1 items nil))
 (tel-declare tel--sort-keyed
   ((items (list (cons (cons nat nat) a))))
@@ -703,7 +694,6 @@ and :other-facts for :using facts that are not theorems."
 
 (defun tel--obligation-support-text (support theorems others)
   "Return how SUPPORT, THEOREMS and OTHERS describe an obligation."
-  (declare (ftype (function (string list list) string)))
   (if (not (equal support "using"))
       "handled by automatic tactic"
     (cond
