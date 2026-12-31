@@ -57,7 +57,6 @@
                (list (format "cannot read this form: %s" (error-message-string err))
                      pos))))
     (nreverse forms)))
-
 (defun tel--define-name (symbol form)
   "Reserve the Lean name of SYMBOL for FORM and return it."
   (let ((name (tel-lean-name symbol)))
@@ -238,7 +237,9 @@ their types before any of their bodies."
                  (tel--context context) (tel--sides sides) (tel--calls nil)
                  (term (tel--term body env type))
                  (recursive (cl-some (lambda (f) (memq f tel--calls)) (tel-function-group fn)))
-                 (measure (and decreasing (tel--term decreasing env 'nat))))
+                 (measure (and decreasing (tel--term decreasing env 'nat)))
+                 (simp (and (not recursive)
+                            (tel--selector-simp-line definition fn lean-name params))))
             (setf (tel-function-recursive fn) (and recursive t))
             (when (and decreasing (not recursive))
               (tel--fail form "%s is not recursive, so :termination-by has no use" name))
@@ -247,9 +248,10 @@ their types before any of their bodies."
             (make-tel-item
              :kind 'declare :name name :form (tel--bare form)
              :pos pos :lean-name lean-name
-             :head (format "def %s%s : %s :=\n  %s" lean-name
-                           (mapconcat (lambda (b) (concat " " b)) binders "")
-                           (tel--lean-type type) (tel--at term 0))
+             :head (concat (format "def %s%s : %s :=\n  %s" lean-name
+                                   (mapconcat (lambda (b) (concat " " b)) binders "")
+                                   (tel--lean-type type) (tel--at term 0))
+                           (if simp (concat "\n" simp) ""))
              :termination
              (and measure
                   (append
@@ -311,6 +313,67 @@ They are the names of tel-declare forms among FORMS, in their order."
          (cl-remove-if-not (lambda (f) (or (eq f name)
                                            (and (memq f mine) (memq name (reachable f)))))
                            declared))))))
+
+(defun tel--selector-field (body arg)
+  "Return (CTOR FIELDS INDEX) when BODY is a one-case pcase selector on ARG.
+FIELDS are the pattern's field forms and INDEX is the index of the field
+returned by BODY."
+  (when (and (consp body) (eq (car body) 'pcase) (= (length body) 3))
+    (let ((scrutinee (nth 1 body))
+          (clause (nth 2 body)))
+      (when (and (symbolp scrutinee) (eq (bare-symbol scrutinee) (bare-symbol arg))
+                 (proper-list-p clause) (= (length clause) 2))
+        (let* ((pattern (car clause))
+               (result (cadr clause)))
+          (when (and (consp pattern) (symbolp (car pattern))
+                     (equal (symbol-name (car pattern)) "`")
+                     (equal (length pattern) 2)
+                     (symbolp result))
+            (let* ((quoted (cadr pattern))
+                   (fields (cdr-safe quoted)))
+              (when (and (consp quoted) (symbolp (car quoted))
+                         (proper-list-p fields))
+                (let* ((vars (mapcar
+                              (lambda (field)
+                                (and (consp field) (symbolp (car field))
+                                     (equal (symbol-name (car field)) ",")
+                                     (symbolp (cadr field))
+                                     (let ((v (bare-symbol (cadr field))))
+                                       (and (not (eq v '_)) v))))
+                              fields))
+                       (index (cl-position (bare-symbol result) vars :test #'eq)))
+                  (and index (list (bare-symbol (car quoted)) fields index)))))))))))
+
+(defun tel--selector-simp-line (definition fn lean-name params)
+  "Return a specialized simp theorem for a simple selector DEFUN, or nil.
+DEFINITION is (POS ARGLIST . BODY), FN the declared function, LEAN-NAME its
+Lean name, and PARAMS its argument list.  The theorem only rewrites the
+function applied to a constructor, not the function on general values."
+  (when (and (null (tel-function-recursive fn))
+             (proper-list-p params) (= (length params) 1))
+    (pcase-let* ((`(,_ ,arglist . ,body) definition))
+      (when (and (proper-list-p arglist) (= (length arglist) 1))
+        (let* ((arg (car arglist))
+               (info (tel--selector-field (tel--bare body) arg))
+               (argtype (cadr (car params))))
+          (when (and info (tel--variant-p argtype))
+            (pcase-let* ((`(,ctor ,fields ,index) info)
+                         (named (tel--named argtype))
+                         (c (assq ctor (tel-named-constructors named)))
+                         (types (cddr c)))
+              (when (and c (= (length fields) (length types)))
+                (let* ((binders (cl-loop for ty in types for i from 0
+                                         collect (format "(tel_a%d : %s)" i
+                                                         (tel--lean-type ty))))
+                       (args (cl-loop for _ in types for i from 0
+                                      collect (format "tel_a%d" i)))
+                       (lhs (format "%s (%s.%s %s)" lean-name
+                                    (tel-named-lean-name named) (cadr c)
+                                    (string-join args " ")))
+                       (rhs (format "tel_a%d" index))
+                       (tname (format "«tel-simp:%s:%s»" lean-name (cadr c))))
+                  (format "@[simp] theorem %s %s :\n    %s = %s := by\n  rfl"
+                          tname (string-join binders " ") lhs rhs))))))))))
 
 (defun tel--declare (form pos forms)
   "Translate the tel-declare FORM at POS; its defun is among FORMS.

@@ -134,7 +134,10 @@ these properties of lists, which can be used in `:requires` too:
 | `(tel-prefix-p XS YS)`, `(tel-suffix-p XS YS)` | XS is how YS begins, or ends |
 | `(tel-subsequence-p XS YS)` | XS is YS with some elements left out |
 
-The name of a property is also a fact: `(grind tel-sorted-p tel-permutation-p)` lets a
+These are real Emacs Lisp functions in `tel.el` too, so after
+`(require 'tel)` they can be called directly in Emacs; in TEL statements
+they are translated to the corresponding Lean `List` properties.  The
+name of a property is also a fact: `(grind tel-sorted-p tel-permutation-p)` lets a
 proof use what is known about them. So do the names of operations whose facts are
 not linear: `(grind divides)` knows about divisibility and Euclid's lemma,
 `(grind cl-gcd)` about the greatest common divisor, `(grind *)` about bounds on
@@ -433,6 +436,26 @@ In Emacs, `M-x tel-check` does the same through `compile`. The first check
 builds a small verifier with `lake`. More examples are in
 [examples/](examples/); [liouville.el](examples/liouville.el) shows how far tel gets
 with an open problem of number theory.
+
+## Trusted base and limits
+
+`bin/tel check` proves statements about the Lean definitions generated
+by TEL, and Lean's kernel checks those proofs.  The translator from
+Elisp to Lean is itself an Emacs Lisp program (`tel-read.el`,
+`tel-translate.el`, `tel-proof.el`) and is not formally verified;
+`bin/tel diff-test` gives randomized evidence that the translation
+agrees with Emacs, not a proof of equivalence.  The self-formalization
+in `lisp/tel-language.el` currently covers the lexical layer, not the
+whole translator.
+
+The runtime model also has explicit boundaries: TEL models unbounded
+integers, IEEE binary64 floats (with transcendental operations opaque
+to the kernel), pure functions without side effects, and lists with
+the documented operations.  It does not model `max-lisp-eval-depth`,
+signals outside proved side conditions, or arbitrary Elisp state.
+Trusting a proved TEL theorem therefore means trusting the Lean kernel,
+the translation code, and the modeled runtime semantics within those
+limits.
 
 ## Completeness benchmark
 

@@ -102,8 +102,10 @@ FMT and ARGS describe the failure to the user."
 
 ;;;; Properties of lists
 
-;; Conditions that Lisp has no function for.  They belong in statements
-;; and in :requires.  A function of the file with the same name wins.
+;; Conditions that become Lean list properties.  Their Emacs Lisp
+;; implementations are real functions in tel.el, with the same names.
+;; They belong in statements and in :requires.  A function of the file
+;; with the same name wins.
 
 (defconst tel--properties
   '((tel-nodup-p 1 "%s.Nodup"

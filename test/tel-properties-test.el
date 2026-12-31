@@ -99,4 +99,25 @@
     (should (equal (plist-get r :diagnostics) nil))
     (should (equal (plist-get r :exit) 0))))
 
+
+(ert-deftest tel-variant-selector-simplification ()
+  "A pcase selector gets a simp lemma for constructor applications."
+  (let* ((program
+          (tel-test-read "
+(tel-type box (or (box nat nat)))
+(defun box-fst (b) (pcase b (`(box ,a ,_) a)))
+(tel-declare box-fst ((b box)) :returns nat)
+(tel-theorem box-fst-constructor ((a nat) (b nat))
+  :prop (= (box-fst (list 'box a b)) a)
+  :by (simp))"))
+         (item (cl-find-if (lambda (i) (eq (tel-item-name i) 'box-fst))
+                           (tel-program-items program))))
+    (should-not (tel-program-errors program))
+    (should (string-match-p "@\\[simp\\] theorem" (tel-item-head item)))
+    (let ((r (tel-check-program program)))
+      (should (equal (plist-get r :exit) 0))
+      (should (equal (plist-get r :diagnostics) nil))
+      (should (cl-every (lambda (entry) (equal (cdr entry) "proved"))
+                        (tel-test-status r))))))
+
 ;;; tel-properties-test.el ends here
