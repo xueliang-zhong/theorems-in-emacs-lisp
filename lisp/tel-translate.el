@@ -63,6 +63,7 @@ tel takes such a constant to be that value.")
   types                                 ; type parameters
   requires                              ; form with positions, or nil
   recursive
+  lean-only                             ; non-nil for tel-external functions
   group)                                ; names of a mutually recursive group
 
 (defvar tel--functions nil "Alist of declared functions: (SYMBOL . STRUCT).")
@@ -204,8 +205,16 @@ Return (ENV . BINDERS), where BINDERS is a list of Lean binders."
 (defconst tel--predicates
   '(seq-every-p cl-every seq-some cl-some seq-contains-p seq-empty-p
     string-empty-p string= string-equal string< string-lessp string-prefix-p
-    string-suffix-p)
+    string-suffix-p isnan)
   "Functions that return t or nil, as Lean functions to Bool.")
+
+(defconst tel--math-functions
+  '(sin cos tan asin acos atan sqrt exp log)
+  "Emacs float functions whose Lean names are Float.OP, except atan2.")
+
+(defconst tel--float-rounding-functions
+  '(ffloor fceiling)
+  "Emacs rounding functions with exact Float counterparts.")
 
 (defun tel--function-form (form)
   "Return the lambda or the function name that FORM denotes, or nil."
@@ -280,8 +289,18 @@ Return (ENV . BINDERS), where BINDERS is a list of Lean binders."
      (let ((type (tel--infer init env)))
        (tel--join type (tel--infer-apply f (list type (tel--elem (tel--infer l env))) env))))
     (`(,(or 'cl-count-if 'seq-count 'cl-count 'aref 'string-to-char 'logand 'logior 'logxor) . ,_) 'nat)
-    (`(expt ,a ,_) (tel--strip (tel--infer a env)))
+    (`(expt ,a ,b)
+     (let ((ta (tel--strip (tel--infer a env))) (tb (tel--strip (tel--infer b env))))
+       (if (or (eq ta 'float) (eq tb 'float)) 'float ta)))
     (`(ash ,a ,_) (tel--strip (tel--infer a env)))
+    (`(float ,_) 'float)
+    (`(rat ,_ ,_) 'rat)
+    (`(rat-of-int ,_) 'rat)
+    (`(rat-num ,_) 'int)
+    (`(rat-den ,_) 'nat)
+    (`(,(or 'rat-add 'rat-sub 'rat-mul 'rat-div 'rat-neg 'rat-inv
+            'rat-abs 'rat-pow) . ,_) 'rat)
+    (`(,(or 'rat-lt 'rat-le 'rat-gt 'rat-ge 'rat-eq 'rat-ne) . ,_) 'bool)
     (`(seq-position . ,_) '(or null nat))
     (`(cl-mapcar ,f ,a ,b)
      (list 'list (tel--infer-apply f (list (tel--elem (tel--infer a env))
@@ -303,7 +322,12 @@ Return (ENV . BINDERS), where BINDERS is a list of Lean binders."
     (`(tel--regex-group . ,_) '(or null string))
     (`(tel--regex-data . ,_) '(list (or null (cons nat nat))))
     (`(split-string . ,_) '(list string))
-    (`(string-to-list ,_) '(list nat))))
+    (`(string-to-list ,_) '(list nat))
+    (`(,(and (pred symbolp) f) . ,_)
+     (let ((name (bare-symbol f)))
+       (cond ((memq name tel--math-functions) 'float)
+             ((memq name tel--float-rounding-functions) 'float)
+             ((eq name 'atan) 'float))))))
 
 (defun tel--cxr (form)
   "Return (car (cdr X)) for the FORM (cadr X), and so on, or nil."
@@ -320,23 +344,28 @@ Errors are left to `tel--term'."
   (pcase form
     ((let (and x (pred identity)) (tel--cxr form)) (tel--infer x env))
     ((pred integerp) (if (< form 0) 'int 'nat))
+    ((pred floatp) 'float)
     ((pred stringp) 'string)
     ('nil 'null)
     ('t 'bool)
     ((pred symbolp)
      (if-let* ((entry (assq (bare-symbol form) env))) (cadr entry)
-       (when-let* ((constant (assq (bare-symbol form) tel--file-constants)))
-         (tel--data-type (cdr constant)))))
+       (cond ((assq (bare-symbol form) tel--file-constants)
+              (tel--data-type (cdr (assq (bare-symbol form) tel--file-constants))))
+             ((eq (bare-symbol form) 'float-pi) 'float))))
     ((pred (not proper-list-p)) nil)
     (`(quote ,x) (tel--data-type (tel--bare x)))
     (`(,'\` ,x) (tel--infer (tel--expand-backquote x) env))
     ((and `(list (quote ,(and tag (pred symbolp) (pred identity))) . ,_)
           (let (and type (pred identity)) (tel--enum-of (bare-symbol tag) t)))
      type)
-    (`(- ,_) 'int)
+    (`(- ,x) (let ((type (tel--strip (tel--infer x env)))) (if (eq type 'float) 'float 'int)))
     (`(,(or '+ '- '* '/ '% 'mod 'max 'min '1+ '1-) . ,args)
      (if (null args) 'nat (tel--strip (tel--infer-all args env))))
-    (`(,(or 'abs 'length) ,_) 'nat)
+    (`(abs ,x)
+     (let ((type (tel--strip (tel--infer x env))))
+       (if (eq type 'float) 'float 'nat)))
+    (`(length ,_) 'nat)
     (`(if ,_ ,then ,else) (tel--infer-all (list then else) env))
     (`(if ,_ ,then) (tel--join 'null (tel--infer then env)))
     (`(pcase ,value . ,clauses)
@@ -429,6 +458,9 @@ There, a missing list element is an answer and not a mistake."
             string-search string-replace string-trim string-trim-left string-trim-right
             split-string format propertize string-match string-match-p
             tel--regex-data tel--regex-start tel--regex-group tel--regex-bound
+            sin cos tan asin acos atan sqrt exp log ffloor fceiling float
+            rat rat-of-int rat-num rat-den rat-add rat-sub rat-mul rat-div rat-neg rat-inv
+            rat-abs rat-pow rat-lt rat-le rat-gt rat-ge rat-eq rat-ne
             elt function lambda the tel--the cl-count logand logior logxor expt ash seq-position cl-mapcar
             cl-gcd)
           '(quote + - * / % mod max min 1+ 1- abs length if when unless cond
@@ -525,6 +557,47 @@ Return (LIST-TERM . FUNCTION-TERM) and blame FORM."
                          (lambda (x) (format "%s ∈ %s → " x
                                              (tel--at (tel--ascribe list) 51)))))))
 
+(defun tel--float-arg (form env)
+  "Translate FORM as a Float term, converting nat or int as Elisp does."
+  (let ((type (tel--strip (tel--infer form env))))
+    (unless (memq type '(nat int float))
+      (tel--fail form "not a number: %s" (tel--show form)))
+    (let ((term (tel--term form env type)))
+      (if (eq (tel-term-type term) 'float) term
+        (tel--mk 'float 1023
+                 (format "%s %s"
+                         (if (eq type 'nat) "Nat.toFloat" "Int.toFloat")
+                         (tel--at (tel--ascribe term) 1024)))))))
+
+(defun tel--rat-arg (form env)
+  "Translate FORM as a Rat term, converting integers as Elisp does."
+  (let* ((type (tel--strip (tel--infer form env)))
+         (term (tel--term form env type)))
+    (cond
+     ((eq type 'rat) term)
+     ((memq type '(nat int))
+      (if (integerp form)
+          (tel--mk 'rat 1024 (format "(%d : Rat)" form))
+        (tel--app 'rat "Rat.ofInt" (tel--coerce term 'int form))))
+     (t (tel--fail form "not a rational number: %s" (tel--show form))))))
+
+(defun tel--int-arg (form env what)
+  "Translate the integer FORM in ENV at type Int, or fail naming WHAT."
+  (let ((type (tel--strip (tel--infer form env))))
+    (unless (memq type '(nat int))
+      (tel--fail form "%s takes an integer: %s" what (tel--show form)))
+    (tel--coerce (tel--term form env type) 'int form)))
+
+(defun tel--rat-compare (form env)
+  "Translate the rational comparison FORM in ENV to a proposition."
+  (tel--nargs form 2 2)
+  (tel--relation
+   (pcase (car form)
+     ('rat-lt "<") ('rat-le "≤") ('rat-gt ">") ('rat-ge "≥")
+     ('rat-eq "=") (_ "≠"))
+   (list (tel--rat-arg (nth 1 form) env)
+         (tel--rat-arg (nth 2 form) env))))
+
 (defun tel--library (form env type)
   "Translate the call FORM of a list or string function in ENV.
 TYPE guides the result.  Return nil if FORM is something else."
@@ -562,6 +635,75 @@ TYPE guides the result.  Return nil if FORM is something else."
                                 (format "(fun p => decide (p.1 = %s))" key)))))))
     (pcase (car form)
       ('identity (tel--nargs form 1 1) (tel--term (nth 1 form) env type))
+      ('float (tel--nargs form 1 1) (tel--float-arg (nth 1 form) env))
+      ('rat
+       (tel--nargs form 2 2)
+       (tel--app 'rat "Rat.divInt"
+                 (tel--int-arg (nth 1 form) env "rat")
+                 (tel--int-arg (nth 2 form) env "rat")))
+      ('rat-of-int
+       (tel--nargs form 1 1)
+       (tel--app 'rat "Rat.ofInt" (tel--int-arg (nth 1 form) env "rat-of-int")))
+      ('rat-num
+       (tel--nargs form 1 1)
+       (tel--method 'int (tel--rat-arg (nth 1 form) env) "num"))
+      ('rat-den
+       (tel--nargs form 1 1)
+       (tel--method 'nat (tel--rat-arg (nth 1 form) env) "den"))
+      ((and op (guard (memq op '(rat-add rat-sub rat-mul rat-div))))
+       (tel--nargs form 2 2)
+       (tel--binary (pcase op ('rat-add "+") ('rat-sub "-") ('rat-mul "*") (_ "/"))
+                    (if (memq op '(rat-add rat-sub)) 65 70)
+                    'rat
+                    (tel--rat-arg (nth 1 form) env)
+                    (tel--rat-arg (nth 2 form) env)))
+      ('rat-neg
+       (tel--nargs form 1 1)
+       (let ((x (tel--rat-arg (nth 1 form) env)))
+         (tel--mk 'rat 75 (concat "-" (tel--at x 76)) (tel-term-open x))))
+      ('rat-inv
+       (tel--nargs form 1 1)
+       (tel--app 'rat "Inv.inv" (tel--rat-arg (nth 1 form) env)))
+      ('rat-abs
+       (tel--nargs form 1 1)
+       (tel--app 'rat "Rat.abs" (tel--rat-arg (nth 1 form) env)))
+      ('rat-pow
+       (tel--nargs form 2 2)
+       (let ((x (tel--rat-arg (nth 1 form) env))
+             (n (tel--term (nth 2 form) env 'nat)))
+         (tel--mk 'rat 75 (format "%s ^ %s" (tel--at x 76) (tel--at n 76)))))
+      ((and op (guard (memq op '(rat-lt rat-le rat-gt rat-ge rat-eq rat-ne))))
+       (tel--app 'bool "decide" (tel--rat-compare form env)))
+      ('isnan
+       (tel--nargs form 1 1)
+       (tel--app 'bool "Float.isNaN" (tel--float-arg (nth 1 form) env)))
+      ((and op (guard (memq op tel--math-functions)))
+       (let ((args (cdr form)))
+         (cond
+          ((and (eq op 'atan) (= (length args) 2))
+           (tel--mk 'float 1023
+                    (format "Float.atan2 %s %s"
+                            (tel--at (tel--float-arg (nth 1 form) env) 1024)
+                            (tel--at (tel--float-arg (nth 2 form) env) 1024))))
+          ((and (eq op 'log) (= (length args) 2))
+           (let ((x (tel--float-arg (nth 1 form) env))
+                 (b (tel--float-arg (nth 2 form) env)))
+             (tel--binary "/" 70 'float
+                          (tel--app 'float "Float.log" x)
+                          (tel--app 'float "Float.log" b))))
+          (t
+           (tel--nargs form 1 1)
+           (let ((x (tel--float-arg (nth 1 form) env)))
+             (tel--mk 'float 1023
+                      (format "Float.%s %s"
+                              (if (eq op 'log) "log" (symbol-name op))
+                              (tel--at x 1024))))))))
+      ((and op (guard (memq op tel--float-rounding-functions)))
+       (tel--nargs form 1 1)
+       (tel--mk 'float 1023
+                (format "Float.%s %s"
+                        (if (eq op 'ffloor) "floor" "ceil")
+                        (tel--at (tel--float-arg (nth 1 form) env) 1024))))
       ;; tel--the comes from tel--expand-statements, for a local of :locals.
       ((or 'the 'tel--the)
             (tel--nargs form 2 2)
@@ -614,12 +756,15 @@ TYPE guides the result.  Return nil if FORM is something else."
       ('cl-gcd
        (tel--nargs form 2)
        ;; Lisp's gcd is never negative, like Lean's.
-       (let ((ints (cl-some (lambda (a) (eq (tel--strip (tel--infer a env)) 'int)) (cdr form))))
-         (cl-reduce (lambda (a b)
-                      (tel--app 'nat (if ints "Int.gcd" "Nat.gcd")
-                                (if (and ints (eq (tel-term-type a) 'nat)) (tel--coerce a 'int form) a)
-                                (if (and ints (eq (tel-term-type b) 'nat)) (tel--coerce b 'int form) b)))
-                    (mapcar (lambda (a) (tel--term a env (tel--numeric a env nil))) (cdr form)))))
+       (let ((types (mapcar (lambda (a) (tel--strip (tel--infer a env))) (cdr form))))
+         (unless (cl-every (lambda (ty) (memq ty '(nat int))) types)
+           (tel--fail form "cl-gcd takes integers"))
+         (let ((ints (memq 'int types)))
+           (cl-reduce (lambda (a b)
+                        (tel--app 'nat (if ints "Int.gcd" "Nat.gcd")
+                                  (if (and ints (eq (tel-term-type a) 'nat)) (tel--coerce a 'int form) a)
+                                  (if (and ints (eq (tel-term-type b) 'nat)) (tel--coerce b 'int form) b)))
+                      (mapcar (lambda (a) (tel--term a env (tel--numeric a env nil))) (cdr form))))))
       ('cl-count
        (tel--nargs form 2 4)
        (let* ((l (tel--list-arg (nth 2 form) env)) (elem (tel--elem (tel-term-type l)))
@@ -665,11 +810,23 @@ TYPE guides the result.  Return nil if FORM is something else."
                   (mapcar (lambda (a) (tel--term a env 'nat)) (cdr form))))
       ((and op (or 'expt 'ash))
        (tel--nargs form 2 2)
-       (let* ((ty (tel--numeric (nth 1 form) env (tel--strip type)))
-              (a (tel--ascribe (tel--term (nth 1 form) env ty)))
-              (n (tel--ascribe (tel--term (nth 2 form) env 'nat))))
-         (if (eq op 'expt)
-             (tel--mk ty 75 (format "%s ^ %s" (tel--at a 76) (tel--at n 76)))
+       (if (eq op 'expt)
+           (let* ((ta (tel--strip (tel--infer (nth 1 form) env)))
+                  (tb (tel--strip (tel--infer (nth 2 form) env))))
+             (if (or (eq ta 'float) (eq tb 'float))
+                 (tel--mk 'float 1023
+                          (format "Float.pow %s %s"
+                                  (tel--at (tel--float-arg (nth 1 form) env) 1024)
+                                  (tel--at (tel--float-arg (nth 2 form) env) 1024)))
+               (let* ((ty (tel--numeric (nth 1 form) env (tel--strip type)))
+                      (a (tel--ascribe (tel--term (nth 1 form) env ty)))
+                      (n (tel--ascribe (tel--term (nth 2 form) env 'nat))))
+                 (tel--mk ty 75 (format "%s ^ %s" (tel--at a 76) (tel--at n 76))))))
+         (unless (memq (tel--strip (tel--infer (nth 1 form) env)) '(nat int))
+           (tel--fail form "ash takes an integer"))
+         (let* ((ty (tel--numeric (nth 1 form) env (tel--strip type)))
+                (a (tel--ascribe (tel--term (nth 1 form) env ty)))
+                (n (tel--ascribe (tel--term (nth 2 form) env 'nat))))
            ;; A shift to the left; a negative count needs type int.
            (tel--mk ty 70 (format "%s * 2 ^ %s" (tel--at a 70) (tel--at n 76))))))
       ((or 'remove 'remq)
@@ -799,8 +956,11 @@ TYPE guides the result.  Return nil if FORM is something else."
                           (tel--at to 1024) (tel--at from 1024)))))
       ('number-to-string
        (tel--nargs form 1 1)
-       (tel--app 'string "toString"
-                 (tel--ascribe (tel--term (nth 1 form) env (tel--numeric (nth 1 form) env nil)))))
+       (let ((type (tel--strip (tel--infer (nth 1 form) env))))
+         (unless (memq type '(nat int))
+           (tel--fail form "number-to-string takes an integer here; Float.toString has a different format in Emacs"))
+         (tel--app 'string "toString"
+                   (tel--ascribe (tel--term (nth 1 form) env (tel--numeric (nth 1 form) env nil))))))
       ((or 'mapconcat 'string-join)
        (let* ((map (eq (car form) 'mapconcat))
               (_ (if map (tel--nargs form 2 3) (tel--nargs form 1 2)))
@@ -1070,12 +1230,27 @@ number."
                               args)
                         " ")))
 
+(defun tel--lean-float (x)
+  "Return Lean text for the Emacs float X."
+  (cond ((isnan x) "Float.nan")
+        ((= x 1.0e+INF) "Float.inf")
+        ((= x -1.0e+INF) "-Float.inf")
+        (t (number-to-string x))))
+
 (defun tel--data (x type form)
   "Return the quoted datum X at TYPE; blame FORM on failure."
   (pcase type
     ((and 'nat (guard (natnump x))) (tel--mk 'nat 1024 (format "%d" x) t))
     ((and 'int (guard (integerp x)))
      (tel--mk 'int (if (< x 0) 75 1024) (format "%d" x) t))
+    ((and 'float (guard (floatp x)))
+     (let ((text (tel--lean-float x)))
+       (tel--mk 'float (if (string-prefix-p "-" text) 75 1024) text t)))
+    ((and 'rat (guard (tel-rat-value-p x)))
+     (tel--mk 'rat 1024
+              (format "(Rat.divInt (%d) %d)"
+                      (tel-rat-value-num x) (tel-rat-value-den x))
+              t))
     ((and 'bool (guard (memq x '(t nil))))
      (tel--mk 'bool 1024 (if x "true" "false")))
     ((and 'string (guard (stringp x)))
@@ -1194,8 +1369,44 @@ That is what Lean's subtraction on Nat computes."
      (and rest (eq 'nat (tel--strip (tel--infer-all (cons a rest) env)))
           (cons a rest)))))
 
+(defun tel--float-arith (form env)
+  "Translate the arithmetic FORM in ENV at type Float."
+  (let* ((op (bare-symbol (car form)))
+         (args (mapcar (lambda (a) (tel--float-arg a env)) (cdr form)))
+         (one (tel--mk 'float 1024 "1.0" t)))
+    (cl-flet ((minus (a b) (tel--binary "-" 65 'float a b)))
+      (pcase op
+        ('+ (if args (cl-reduce (lambda (a b) (tel--binary "+" 65 'float a b)) args)
+              (tel--mk 'float 1024 "0.0" t)))
+        ('* (if args (cl-reduce (lambda (a b) (tel--binary "*" 70 'float a b)) args)
+              one))
+        ('- (cond ((null args) (tel--mk 'float 1024 "0.0" t))
+                  ((cdr args) (cl-reduce #'minus args))
+                  (t (tel--mk 'float 75 (concat "-" (tel--at (car args) 76))
+                              (tel-term-open (car args))))))
+        ('1+ (tel--nargs form 1 1) (tel--binary "+" 65 'float (car args) one))
+        ('1- (tel--nargs form 1 1) (minus (car args) one))
+        ((or 'max 'min)
+         (tel--nargs form 1)
+         (let ((types (mapcar (lambda (a) (tel--strip (tel--infer a env))) (cdr form))))
+           (unless (cl-every (lambda (ty) (eq ty 'float)) types)
+             (tel--fail form "max and min need all float arguments when a float is used")))
+         (cl-reduce (lambda (a b)
+                      (let ((r (tel--app 'float
+                                         (if (eq op 'max) "Float.maximum" "Float.minimum")
+                                         a b)))
+                        (setf (tel-term-open r)
+                              (and (tel-term-open a) (tel-term-open b)))
+                        r))
+                    args))
+        ('/ (tel--nargs form 2)
+            (cl-reduce (lambda (a b) (tel--binary "/" 70 'float a b)) args))
+        (_ (tel--fail form "%s is not supported on floats" op))))))
+
 (defun tel--arith (form env expected)
   "Translate the arithmetic FORM in ENV, at type EXPECTED if it is int."
+  (if (cl-some (lambda (a) (eq (tel--strip (tel--infer a env)) 'float)) (cdr form))
+      (tel--float-arith form env)
   (let* ((type (tel--numeric form env expected))
          (op (bare-symbol (car form)))
          (args (mapcar (lambda (a) (tel--term a env type)) (cdr form)))
@@ -1246,7 +1457,7 @@ That is what Lean's subtraction on Nat computes."
               (guard (eq 'nat (tel--strip (tel--infer (nth 2 form) env)))))
          (divide (car args) (cadr args) nil "%"))
         ('mod (tel--nargs form 2 2)
-              (divide (car args) (cadr args) "Int.fmod" "%"))))))
+              (divide (car args) (cadr args) "Int.fmod" "%")))))))
 
 (defun tel--check-builtin (form)
   "Fail if the file redefines the operator of FORM."
@@ -1284,6 +1495,7 @@ TYPE may be nil if FORM determines its own type."
   (pcase form
     ((pred integerp)
      (tel--data form (if (or (eq (tel--strip type) 'int) (< form 0)) 'int 'nat) form))
+    ((pred floatp) (tel--data form 'float form))
     ((pred stringp) (tel--data form 'string form))
     ('nil (if (tel--known-type type) (tel--data nil type form)
             (tel--fail form "nil is ambiguous here: false or the empty list?")))
@@ -1296,6 +1508,8 @@ TYPE may be nil if FORM determines its own type."
         (constant (tel--compound (list 'quote (cdr constant)) env
                                  (if (tel--known-type type) type
                                    (tel--data-type (cdr constant)))))
+        ((eq (bare-symbol form) 'float-pi)
+         (tel--data (symbol-value 'float-pi) 'float form))
         (t (tel--fail form "unknown variable: %s" (tel--show form))))))
     ((pred atom) (tel--fail form "unsupported value: %s" (tel--show form)))
     (`(literal-length ,(and (pred stringp) literal))
@@ -1316,7 +1530,7 @@ TYPE may be nil if FORM determines its own type."
           (guard (not (memq (car (last x 2)) '(\,)))))
      (cons 'list (mapcar #'tel--expand-backquote x)))
     (`(,a . ,b) (list 'cons (tel--expand-backquote a) (tel--expand-backquote b)))
-    ((or (pred integerp) (pred stringp) 'nil 't) x)
+    ((or (pred integerp) (pred floatp) (pred stringp) 'nil 't) x)
     (_ (list 'quote x))))
 
 (defun tel--matched-type-p (type)
@@ -1633,9 +1847,11 @@ WHAT is the value of `tel--struct-function'."
                 (mapcar (lambda (a) (tel--term a env 'nat)) parts)))
     ((or '+ '- '* '/ '% 'mod 'max 'min '1+ '1-) (tel--arith form env (tel--strip type)))
     ('abs (tel--nargs form 1 1)
-          (let ((x (tel--term (cadr form) env (tel--numeric (cadr form) env nil))))
-            (if (eq (tel-term-type x) 'nat) x
-              (tel--app 'nat "Int.natAbs" x))))
+          (if (eq (tel--strip (tel--infer (cadr form) env)) 'float)
+              (tel--app 'float "Float.abs" (tel--float-arg (cadr form) env))
+            (let ((x (tel--term (cadr form) env (tel--numeric (cadr form) env nil))))
+              (if (eq (tel-term-type x) 'nat) x
+                (tel--app 'nat "Int.natAbs" x)))))
     ((and 'length (guard (stringp (tel--bare (cadr form)))))
      ;; Lean's automation does not count a literal.
      (tel--nargs form 1 1)
@@ -1815,11 +2031,23 @@ ASSUME maps a proposition to what the later ones may take for granted."
                                (> . ">") (>= . "≥")))))
          (type (tel--strip (tel--infer-all (cdr form) env))))
     (if (eq op '/=) (tel--nargs form 2 2) (tel--nargs form 2))
-    (unless (memq type '(nat int))
+    (unless (memq type '(nat int float))
       (tel--fail form "%s compares numbers; use equal for other values" op))
-    (let* ((args (mapcar (lambda (a) (tel--term a env type)) (cdr form)))
-           (parts (cl-loop for (a b) on args while b
-                           collect (tel--relation lean (list a b)))))
+    (let* ((args (if (eq type 'float)
+                     (mapcar (lambda (a) (tel--float-arg a env)) (cdr form))
+                   (mapcar (lambda (a) (tel--term a env type)) (cdr form))))
+           (parts (if (eq type 'float)
+                      (cl-loop for (a b) on args while b
+                               collect
+                               (if (memq op '(= /=))
+                                   (tel--mk 'prop 50
+                                            (format "Float.beq %s %s = %s"
+                                                    (tel--at (tel--ascribe a) 1024)
+                                                    (tel--at (tel--ascribe b) 1024)
+                                                    (if (eq op '=) "true" "false")))
+                                 (tel--relation lean (list a b))))
+                    (cl-loop for (a b) on args while b
+                             collect (tel--relation lean (list a b))))))
       (cl-reduce (lambda (a b) (tel--mk 'prop 35 (format "%s ∧ %s" (tel--at a 36)
                                                          (tel--at b 35))))
                  parts :from-end t))))
@@ -1928,6 +2156,8 @@ That is so for symbols, and for integers that are fixnums everywhere."
                 (tel--mk 'prop 50 (format "%s = %s" (tel--at (tel--ascribe term) 51)
                                           (if (tel--list-type-p type) "[]" "none"))))
             (tel--neg (tel--prop (car args) env)))))
+       ((and op (guard (memq op '(rat-lt rat-le rat-gt rat-ge rat-eq rat-ne))))
+        (tel--rat-compare form env))
        ('and (if args (tel--connect "∧" 35 args env #'identity)
                (tel--prop t env)))
        ('or (if args (tel--connect "∨" 30 args env #'tel--neg)

@@ -7,7 +7,7 @@
 ;; What the rest of the translator is built on.  A type is written as in
 ;; `cl-typep' wherever that has a notation:
 ;;
-;;   nat int bool string      basic values
+;;   nat int bool string float rat basic values
 ;;   (list T)                 proper lists; nil is the empty list
 ;;   (cons A B)               a pair
 ;;   (or null T)              T or nil; T itself must not contain nil
@@ -168,12 +168,21 @@ That is so for a type with lists of itself, and for functions."
         ((consp type) (cl-some #'tel--opaque-type-p type))
         ((tel--named type) (tel-named-opaque (tel--named type)))))
 
+(defun tel--lean-only-type-p (type)
+  "Return non-nil if TYPE mentions a type imported from Lean."
+  (cond
+   ((eq (car-safe type) 'lean) t)
+   ((and type (symbolp type) (tel--named type))
+    (eq (tel-named-kind (tel--named type)) 'lean))
+   ((consp type) (cl-some #'tel--lean-only-type-p type))
+   (t nil)))
+
 ;; The types above are themselves values, so tel can prove things about
 ;; the functions below.  nil stands for a type that is not known, also
 ;; inside another type, such as the elements of (list nil).  Any other
 ;; symbol is the name of a type, which nil is not a value of.
 (tel-type tel-ty
-  (or nat int bool string prop expr null
+  (or nat int bool string float rat prop expr null
       (list (or null tel-ty))
       (cons (or null tel-ty) (or null tel-ty))
       (or (or null tel-ty) (or null tel-ty))
@@ -233,7 +242,7 @@ IN-STATEMENT permits prop, expr and (lean TEXT), which no Elisp value has."
   (cl-labels
       ((parse (ty)
          (pcase ty
-           ((or 'nat 'int 'bool 'string) ty)
+           ((or 'nat 'int 'bool 'string 'float 'rat) ty)
            ((pred tel--named) ty)
            (`(list ,e) (list 'list (parse e)))
            (`(cons ,a ,b) (list 'cons (parse a) (parse b)))
@@ -258,7 +267,7 @@ IN-STATEMENT permits prop, expr and (lean TEXT), which no Elisp value has."
   (cl-flet ((atom (ty) (let ((text (tel--lean-type ty)))
                          (if (consp ty) (format "(%s)" text) text))))
     (pcase type
-      ('nat "Nat") ('int "Int") ('bool "Bool") ('string "String") ('prop "Prop")
+      ('nat "Nat") ('int "Int") ('bool "Bool") ('string "String") ('float "Float") ('rat "Rat") ('prop "Prop")
       ('expr "Tel.Lisp.Expr")
       ((pred tel--named) (tel-named-lean-name (tel--named type)))
       (`(list ,e) (concat "List " (atom e)))
@@ -271,7 +280,7 @@ IN-STATEMENT permits prop, expr and (lean TEXT), which no Elisp value has."
 (defun tel--default (type)
   "Return an arbitrary Lean value of TYPE, for unreachable cases."
   (pcase type
-    ((or 'nat 'int) "0") ('bool "false") ('string "\"\"")
+    ((or 'nat 'int) "0") ('float "0.0") ('rat "0") ('bool "false") ('string "\"\"")
     (`(list ,_) "[]") (`(or ,_ ,_) "none") (_ "default")))
 (tel-declare tel--default ((type (or null tel-ty))) :returns string)
 
@@ -324,8 +333,9 @@ The type `null' is that of nil itself, which fits several types."
        (`(or null ,y) (list 'or 'null (tel--join x y)))
        (y
         (pcase x
-          ('nat (pcase y ('int 'int) (_ a)))
-          ('int (pcase y ('nat 'int) (_ a)))
+          ('nat (pcase y ('int 'int) ('float 'float) (_ a)))
+          ('int (pcase y ('nat 'int) ('float 'float) (_ a)))
+          ('float (pcase y ((or 'nat 'int 'float) 'float) (_ a)))
           (`(list ,e) (pcase y (`(list ,f) (list 'list (tel--join e f))) (_ a)))
           (`(cons ,e ,f)
            (pcase y
@@ -384,6 +394,7 @@ The type `null' is that of nil itself, which fits several types."
 (defun tel--data-type (x)
   "Return the type of the quoted datum X, or nil if unknown."
   (cond ((integerp x) (if (< x 0) 'int 'nat))
+        ((floatp x) 'float)
         ((stringp x) 'string)
         ((eq x t) (or (tel--enum-of x) 'bool))
         ((null x) 'null)
@@ -460,7 +471,7 @@ Return their names.  They last as long as the binding of
   (cl-loop for p in (tel--proper-list form)
            for symbol = (and (symbolp p) (bare-symbol p))
            do (when (or (null symbol) (tel--named symbol)
-                        (memq symbol '(nat int bool string prop expr t)))
+                        (memq symbol '(nat int bool string float rat prop expr t)))
                 (tel--fail (if p p form) "not a new type name: %s" (tel--show p)))
            (push (cons symbol (make-tel-named :name symbol :kind 'param
                                               :lean-name (tel-lean-name symbol)))
@@ -523,6 +534,7 @@ Mismatches are left to the type check."
       ('integer '(e-int nil nil))
       ((or 'boolean 'bool) '(e-bool))
       ('string '(e-string))
+      ('float '(e-float))
       ('list '(e-list))
       ('cons '(e-cons))
       ('symbol '(e-symbol))
@@ -569,6 +581,7 @@ Mismatches are left to the type check."
     ('int (integerp value))
     ('bool (or (eq value t) (null value)))
     ('string (stringp value))
+    ('float (floatp value))
     ('null (null value))
     (`(or null ,inner) (or (null value) (tel--tel-accepts-literal-p inner value)))
     (`(list ,elem)
@@ -619,6 +632,7 @@ Mismatches are left to the type check."
           (or (null high) (<= value high))))
     ('(e-bool) (or (eq value t) (null value)))
     ('(e-string) (stringp value))
+    ('(e-float) (floatp value))
     ('(e-null) (null value))
     ('(e-list) (proper-list-p value))
     ('(e-cons) (consp value))
@@ -651,6 +665,7 @@ Mismatches are left to the type check."
        (and (tel--tel-accepts-literal-p type t)
             (tel--tel-accepts-literal-p type nil)))
       ('(e-string) (eq type 'string))
+      ('(e-float) (eq type 'float))
       ('(e-null) (tel--tel-accepts-literal-p type nil))
       ('(e-list) nil)
       ('(e-cons) nil)
@@ -795,6 +810,7 @@ Mismatches are left to the type check."
        (_ nil)))
     ('(e-bool) (tel--tel-values-in-p type '(t nil)))
     ('(e-string) (eq type 'string))
+    ('(e-float) (eq type 'float))
     ('(e-null) (tel--tel-values-in-p type '(nil)))
     ('(e-list) (tel--tel-subtype-list-p type))
     ('(e-cons) (tel--tel-subtype-cons-p type))

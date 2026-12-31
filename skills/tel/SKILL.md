@@ -113,6 +113,9 @@ reported as incomplete. If a claim cannot be proved, say which goal is open.
 | `(tel-type NAME (struct (SLOT TYPE)...))` | The `cl-defstruct` NAME of the same file |
 | `(tel-type NAME (or A (B TYPE...)))` | A symbol, or a list that starts with one; can contain NAME |
 | `(tel-type NAME (or A ... :other))` | As above, and any other symbol too |
+| `(tel-type NAME (lean "TYPE"))` | A type from an imported Lean library, such as `ℝ` |
+| `(tel-import MODULE...)` | Import Lean modules, such as `(tel-import Mathlib)` |
+| `(tel-external NAME ((ARG TYPE)...) :returns TYPE :lean "TERM")` | A Lean-only function, such as `Real.sin`; skipped by `tel diff-test` |
 | `(tel-relation NAME ((ARG TYPE)...) (RULE ((VAR TYPE)...) PREMISE... (NAME ...))...)` | What its rules give, like an inductive predicate |
 | `(tel-lean "...")` | Lean text, as a last resort |
 
@@ -139,6 +142,8 @@ long: Emacs runs it without going deeper, but recursion stops at
 | Type | Values | Note |
 |---|---|---|
 | `nat`, `int` | integers, unbounded | `(- a b)` on `nat` needs `b <= a`, or write `(max 0 (- a b))` |
+| `float` | IEEE 754 binary64 floats (Lean `Float`) | float literals and `float-pi`; `sin cos tan asin acos atan sqrt exp log ffloor fceiling float isnan`; not mathematical reals, and opaque functions like `sin` do not reduce under `decide` |
+| `rat` | exact rationals (Lean `Rat`) | `(rat n d)`, `rat-add sub mul div neg inv abs pow`, `rat-num den`, and `rat-lt le gt ge eq ne`; no `+ - * /` overloading because Emacs has no rational values, and not real analysis |
 | `bool` | `t`, `nil` | |
 | `string` | strings | characters are `nat`, as in Elisp; `split-string` only with a literal separator, `format` only with `%s`, `%d`, `%%`; text properties are left out; regexps are literal strings, and `match-string` must follow a `string-match` of the same variable |
 | `(list T)`, `(cons A B)` | lists, pairs | `nil` is the empty list |

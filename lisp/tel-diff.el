@@ -39,6 +39,12 @@ class TelRender (α : Type) where
 export TelRender (value)
 instance : TelRender Nat := ⟨fun n => .atom (toString n)⟩
 instance : TelRender Int := ⟨fun n => .atom (toString n)⟩
+instance : TelRender Float := ⟨fun x =>
+  .atom (if x.isNaN then \"nan\"
+    else if x == Float.inf then \"inf\"
+    else if x == -Float.inf then \"-inf\"
+    else toString x)⟩
+instance : TelRender Rat := ⟨fun x => .atom (toString x)⟩
 instance : TelRender Bool := ⟨fun b => .atom (if b then \"t\" else \"nil\")⟩
 instance : TelRender String := ⟨fun s => .atom <| \"\\\"\" ++ s.foldl (fun r c =>
   if c == '\"' || c == '\\\\' then (r.push '\\\\').push c
@@ -103,7 +109,7 @@ call, so they must not be tested with huge numbers."
     (dolist (item items names)
       (when (or
              (tel--mentions-p (tel-item-definition item)
-                              '(make-list number-sequence make-string))
+                              '(make-list number-sequence make-string rat-pow expt))
              (cl-some (lambda (f) (or (memq f (tel-function-group (tel-item-function item)))
                                       (memq f names)))
                      (tel-item-calls item)))
@@ -119,6 +125,16 @@ If BIG, integers are sometimes beyond the fixnum range."
     ('int (let ((n (tel--random-value 'nat size big)))
             (if (zerop (random 2)) n (- n))))
     ('bool (zerop (random 2)))
+    ('float
+     (let* ((bound (1+ (* 8 (max 1 size))))
+            (n (- (random bound) (random bound)))
+            (d (1+ (random 16))))
+       (/ (float n) (float d))))
+    ('rat
+     (let* ((bound (1+ (* 4 (max 1 size))))
+            (n (- (random bound) (random bound)))
+            (d (1+ (random 12))))
+       (rat n d)))
     ('string (apply #'string (cl-loop repeat (random (+ 1 size))
                                       collect (aref "aab. !\"\\\né中" (random 11)))))
     (`(cons ,a ,b) (cons (tel--random-value a size big) (tel--random-value b size big)))
@@ -204,9 +220,14 @@ The functions see each other but do not replace anything in Emacs."
          (bindings (mapcar (lambda (p) (cons p 'nat)) (tel-function-types fn))))
     (mapcar (lambda (a) (tel--substitute (cdr a) bindings)) (tel-function-args fn))))
 
-(defun tel--diff-testable-p (item)
-  "Return non-nil if inputs for ITEM can be generated."
-  (not (assq 'function (cl-remove-if-not #'consp (tel--diff-types item)))))
+(defun tel--diff-testable-p (item &optional lean-only)
+  "Return non-nil if inputs for ITEM can be generated.
+LEAN-ONLY is a list of names that have no Emacs implementation."
+  (let ((types (append (tel--diff-types item)
+                       (list (tel-function-type (tel-item-function item))))))
+    (and (not (assq 'function (cl-remove-if-not #'consp (tel--diff-types item))))
+         (not (cl-some #'tel--lean-only-type-p types))
+         (not (cl-some (lambda (f) (memq f lean-only)) (tel-item-calls item))))))
 
 (defun tel--diff-input-size (try n count)
   "Return the size budget for attempt TRY, N accepted so far, among COUNT."
@@ -233,10 +254,36 @@ The functions see each other but do not replace anything in Emacs."
                   (cl-incf n)))
     (delete-dups (nreverse inputs))))
 
+(defun tel--diff-show-tail (x)
+  "Return the rest of the printed list X, matching `TelValue.showTail'."
+  (cond ((null x) ")")
+        ((consp x) (concat " " (tel--diff-show (car x)) (tel--diff-show-tail (cdr x))))
+        (t (concat " . " (tel--diff-show x) ")"))))
+
+(defun tel--diff-show (x)
+  "Return X printed the way the Lean diff-test renderer prints values."
+  (cond
+   ((floatp x)
+    (cond ((isnan x) "nan")
+          ((= x 1.0e+INF) "inf")
+          ((= x -1.0e+INF) "-inf")
+          (t (format "%f" x))))
+   ((consp x) (concat "(" (tel--diff-show (car x)) (tel--diff-show-tail (cdr x))))
+   ((and (recordp x) (eq (type-of x) 'tel-rat-value))
+    (let ((num (tel-rat-value-num x)) (den (tel-rat-value-den x)))
+      (if (= den 1) (number-to-string num) (format "%d/%d" num den))))
+   ((recordp x)
+    (concat "#s(" (symbol-name (type-of x))
+            (cl-loop for i from 1 below (length x)
+                     concat (concat " " (tel--diff-show (aref x i))))
+            ")"))
+   ((stringp x) (let ((print-escape-newlines t))
+                  (prin1-to-string (substring-no-properties x))))
+   (t (let ((print-escape-newlines t)) (prin1-to-string x)))))
+
 (defun tel--diff-emacs (function args)
   "Return the printed result of FUNCTION on ARGS, or its error."
-  (condition-case err (let ((print-escape-newlines t))
-                        (prin1-to-string (tel--diff-plain (apply function args))))
+  (condition-case err (tel--diff-show (tel--diff-plain (apply function args)))
     (error (format "error %S" err))))
 
 (defun tel--lean-value (x type)
@@ -289,14 +336,29 @@ Return a list of (ITEM TESTED MISMATCHES); a mismatch is a list
   (random seed)
   (let* ((tel--named-types (tel-program-types program))
          (items (tel--declared program))
+         (external (cl-loop for item in (tel-program-items program)
+                            when (eq (tel-item-kind item) 'external)
+                            collect (tel-item-name item)))
+         (lean-only
+          (let ((names (copy-sequence external)))
+            (while (let ((before (length names)))
+                     (dolist (item items)
+                       (when (and (not (memq (tel-item-name item) names))
+                                  (cl-some (lambda (f) (memq f names))
+                                           (tel-item-calls item)))
+                         (push (tel-item-name item) names)))
+                     (/= before (length names)))
+              nil)
+            names))
+         (testable-p (lambda (item) (tel--diff-testable-p item lean-only)))
          (recursive (tel--recursive-names items))
          (closures (tel--closures items tel--named-types))
          (cases (cl-loop for item in items
                          for (name _ requires) in closures
-                         when (tel--diff-testable-p item)
+                         when (funcall testable-p item)
                          collect (tel--generate-inputs item requires count
                                                        (not (memq name recursive)))))
-         (tested (cl-loop for item in (cl-remove-if-not #'tel--diff-testable-p items)
+         (tested (cl-loop for item in (cl-remove-if-not testable-p items)
                           for inputs in cases
                           when inputs collect (cons item inputs)))
          (outputs
@@ -310,7 +372,7 @@ Return a list of (ITEM TESTED MISMATCHES); a mismatch is a list
                      (mapconcat (lambda (c) (tel--diff-eval (car c) (cdr c)))
                                 tested "\n"))))))
     (cl-loop
-     for item in (cl-remove-if-not #'tel--diff-testable-p items) for inputs in cases
+     for item in (cl-remove-if-not testable-p items) for inputs in cases
      for function = (nth 1 (assq (tel-item-name item) closures))
      for lean = (and inputs (pop outputs))
      do (unless (= (length lean) (length inputs))
@@ -354,12 +416,15 @@ COUNT and SEED are as for `tel-diff-test-program'."
                                           args))
                        emacs lean)))
                (t (say "note" "%d distinct inputs agree" tested))))))
-        (dolist (item (tel--declared program))
-          (let ((tel--named-types (tel-program-types program)))
-            (unless (tel--diff-testable-p item)
-              (pcase-let ((`(,line . ,column) (tel--line-col program (tel-item-pos item))))
-                (princ (format "%s:%d:%d: note: %s: not tested, since it takes a function\n"
-                               file line column (tel-item-name item)))))))
+        (let ((lean-only (cl-loop for item in (tel-program-items program)
+                                  when (eq (tel-item-kind item) 'external)
+                                  collect (tel-item-name item))))
+          (dolist (item (tel--declared program))
+            (let ((tel--named-types (tel-program-types program)))
+              (unless (tel--diff-testable-p item lean-only)
+                (pcase-let ((`(,line . ,column) (tel--line-col program (tel-item-pos item))))
+                  (princ (format "%s:%d:%d: note: %s: not tested, since it uses a function or Lean-only type\n"
+                                 file line column (tel-item-name item))))))))
         (princ (format "%s: differential test, seed %S (evidence, not proof)\n"
                        file seed))
         exit))))

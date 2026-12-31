@@ -65,7 +65,7 @@ the declaration used by proofs and mutation testing.
 
 | Type | Values |
 |---|---|
-| `nat`, `int`, `bool`, `string` | Numbers, `t` and `nil`, strings of Unicode characters |
+| `nat`, `int`, `bool`, `string`, `float`, `rat` | Integers, `t` and `nil`, strings of Unicode characters, IEEE 754 binary64 floats (Lean `Float`), exact rational numbers (Lean `Rat`) |
 | `(list T)`, `(cons A B)` | Proper lists, pairs |
 | `(or null T)` | A T or `nil` |
 | `(function (A ...) R)` | A function, called with `funcall`; in a theorem R can be `prop` |
@@ -79,6 +79,7 @@ the declaration used by proofs and mutation testing.
 (tel-type spinner (struct (mode bool) (count nat))) ; a structure of the file
 
 (tel-type tree (or leaf (node tree nat tree)))     ; leaf, or (node L N R)
+(tel-type real (lean "ℝ"))                         ; an imported Lean type
 
 (defun size (tr)
   (pcase tr
@@ -162,6 +163,36 @@ Known library functions:
   `number-sequence` `cl-count` (also with `:test #'equal`) `seq-position` `cl-mapcar`, and `apply` of `append`, `concat` or `+`
 - Numbers: `+` `-` `*` `/` `%` `mod` `1+` `1-` `abs` `max` `min` `expt` `ash`
   `logand` `logior` `logxor` `cl-gcd`
+- Floats: float literals (`1.5`, `-0.0`), `float-pi`, `float`, `isnan`,
+  `sin` `cos` `tan` `asin` `acos` `atan` (one or two arguments), `sqrt`
+  `exp` `log` (one or two arguments), `ffloor`, `fceiling`. Arithmetic with a
+  float converts the other numeric arguments as Emacs does; `max` and `min`
+  need all float arguments when a float is used. The numeric `=` on floats is
+  IEEE equality (`Float.beq`), while `equal` is propositional equality.
+  Floats are approximations, not mathematical reals: `max` mixing floats and
+  integers, `number-to-string` on floats, and float `%`, `mod`, `ash`,
+  rounding except `ffloor`/`fceiling` are not translated. The transcendental
+  and rounding operations are opaque to Lean's kernel, so `decide` can prove
+  arithmetic identities and bounds involving float literals and `float-pi`,
+  but not identities about `sin` and its companions (they can still be
+  stated, used in functions, and checked against Emacs by `tel diff-test`).
+- Rationals: `rat` `rat-of-int` `rat-num` `rat-den` `rat-add` `rat-sub`
+  `rat-mul` `rat-div` `rat-neg` `rat-inv` `rat-abs` `rat-pow` `rat-lt`
+  `rat-le` `rat-gt` `rat-ge` `rat-eq` `rat-ne`. They are exact Lean `Rat`
+  values, represented in Emacs by a small record and normalized to a
+  positive denominator. `(rat NUM DEN)` constructs a rational; integer
+  arguments to the arithmetic and comparison functions are converted to
+  rationals, but `+ - * /` stay integer/float operations because Emacs
+  has no runtime overloading for rational records. Use `equal` for equality
+  of rational expressions, and the boolean functions or `rat-eq` when one
+  side is an integer literal. `rat-lt` and friends can also be used directly
+  as propositions in statements. Field identities can be proved by `grind`
+  after unfolding declared wrappers; concrete `rat` constructors, parts and
+  comparisons reduce under `decide`, and concrete field operations can be
+  unfolded with `(rw (lean "Rat.add_def"))` (or `mul_def`, `sub_def`,
+  `div_def`) before `decide`. The `rat` type is the rational field only;
+  there is still no mathematical `real` type, and analysis/trigonometric
+  identities over the reals are not formalized.
 - Strings: `concat` `length` `substring` (also from the end, with a negative
   number) `aref` `string-to-list` `string-to-char`
   `make-string` `string=` `string<` `string-empty-p` `string-prefix-p`
@@ -354,6 +385,49 @@ model of Lisp with state, errors and loops, and `same-eval` says that two
 programs always behave alike; [examples/if-not.el](examples/if-not.el) proves a
 rewrite rule of a compiler this way. The model is in
 [lean/Tel/Lisp.lean](lean/Tel/Lisp.lean).
+
+### External Lean libraries and Mathlib
+
+Imports are declarations at the TEL level, not raw Lean escapes:
+
+```elisp
+(tel-import Mathlib)
+
+(tel-type real (lean "ℝ"))
+(tel-external real-sin ((x real)) :returns real :lean "Real.sin")
+```
+
+`tel-import` accepts one or more module names; they are deduplicated and
+placed at the top of the generated Lean file.  `tel-type` with `(lean
+"TYPE")` gives a Lean type a TEL name usable in declarations, theorem
+binders, lists and pairs.  `tel-external` binds a Lean function to a TEL
+name; calls translate to applications of its `:lean` term.  Mathlib
+theorems and tactics are available as facts and tactics through the usual
+escapes, such as `(lean "Real.sin_zero")` and `(lean "nlinarith")` tactics.
+Functions using a Lean-only type or `tel-external` are skipped by `tel
+diff-test`, since Emacs has no implementation for them.
+
+TEL itself does not vendor Mathlib.  Build Mathlib in a Lake project whose
+Lean toolchain matches `lean/lean-toolchain`, then run TEL under that
+project's environment:
+
+```sh
+lake env /path/to/theorems-in-emacs-lisp/bin/tel check file.el
+```
+
+or put Mathlib's `.lake/build/lib/lean` on `LEAN_PATH`.  TEL prepends its
+own Lean build path to an existing `LEAN_PATH`, so both its generated
+support modules and Mathlib are found; the verifier receives the same
+environment.  Files without `tel-import Mathlib` remain independent of
+Mathlib.  [examples/mathlib-pi.el](examples/mathlib-pi.el) uses this bridge
+to prove bounds on `Real.pi` and that `Real.pi` is irrational from Mathlib;
+[examples/quasi-pi.el](examples/quasi-pi.el) remains a self-contained
+rational certificate that checks without Mathlib.  Zu Chongzhi's 355/113 is
+treated in [examples/zu-chongzhi-pi.el](examples/zu-chongzhi-pi.el), which
+proves the self-contained Farey denominator certificate, and
+[examples/mathlib-zu-pi.el](examples/mathlib-zu-pi.el), which proves about
+`Real.pi` that 355/113 is the best rational approximation with denominator at
+most 113.
 
 In Emacs, `M-x tel-check` does the same through `compile`. The first check
 builds a small verifier with `lake`. More examples are in

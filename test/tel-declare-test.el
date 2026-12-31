@@ -41,7 +41,7 @@
          ("(defun f (x) (g x)) (defun g (x) x) (tel-declare f ((x nat)) :returns nat)" "g needs a tel-declare")
          ("(defun f (x) x) (tel-declare f ((x nat)) :returns nat :termination-by x)" "not recursive")
          ("(defun f (x) x) (tel-declare f ((x nat)) :returns nat :foo x)" "unexpected :foo")
-         ("(defun f (x) x) (tel-declare f ((x nat)) :termination-by x)" "expected (tel-declare"))))
+         ("(defun f (x) x) (tel-declare f ((x nat)) :termination-by x)" "expected (tel-declare")))
     (let ((errors (tel-test-errors text)))
       (should errors)
       (should (string-match-p message (nth 2 (car errors)))))))

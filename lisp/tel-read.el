@@ -358,6 +358,54 @@ together, when the last of them is declared; before that, return nil."
                               (goto-char pos)
                               (search-forward "\"") (1- (point)))))
 
+(defun tel--import-form (form pos)
+  "Turn the top-level tel-import FORM at POS into import items."
+  (unless (and (proper-list-p form) (cdr form))
+    (tel--fail form "tel-import needs at least one Lean module"))
+  (mapcar (lambda (module)
+            (unless (and (symbolp module) module
+                         (string-match-p "\\`[A-Za-z_][A-Za-z0-9_'.]*\\'"
+                                         (symbol-name (bare-symbol module))))
+              (tel--fail (if (symbolp module) module form)
+                         "not a Lean module name: %s" (tel--show module)))
+            (let ((name (symbol-name (bare-symbol module))))
+              (make-tel-item :kind 'import :name (bare-symbol module)
+                             :form (tel--bare form) :pos pos :text name)))
+          (cdr form)))
+
+(defun tel--external-form (form pos)
+  "Turn the top-level tel-external FORM at POS into an external function item."
+  (tel--proper-list form)
+  (unless (and (>= (length form) 5) (symbolp (nth 1 form)) (nth 1 form)
+               (proper-list-p (nth 2 form)))
+    (tel--fail form "expected (tel-external NAME ARGS :returns TYPE :lean \"TERM\")"))
+  (let* ((name (bare-symbol (nth 1 form)))
+         (options (tel--options form (nthcdr 3 form) '(:returns :lean)))
+         (returns (assq :returns options))
+         (lean (assq :lean options))
+         (tel--named-types tel--named-types))
+    (unless returns
+      (tel--fail form "tel-external needs :returns"))
+    (unless (and lean (stringp (cddr lean)) (not (string-empty-p (cddr lean))))
+      (tel--fail form "tel-external needs a nonempty :lean \"TERM\""))
+    (when (or (memq name tel--operators) (cdr (assq name tel--functions))
+              (tel--struct-function name))
+      (tel--fail form "%s is already defined" name))
+    (let* ((type (tel--parse-type (cddr returns))))
+      (pcase-let* ((`(,env . ,_binders) (tel--bind-args (nth 2 form) nil nil))
+                   (params (reverse env))
+                   (lean-name (format "(%s)" (cddr lean))))
+        (tel--define-name name form)
+        (let ((fn (make-tel-function
+                   :name name :lean-name lean-name :type type :requires nil
+                   :types nil :group (list name) :lean-only t
+                   :args (mapcar (lambda (p) (cons (car p) (cadr p))) params))))
+          (push (cons name fn) tel--functions)
+          (make-tel-item
+           :kind 'external :name name :form (tel--bare form) :pos pos
+           :lean-name lean-name :function fn
+           :definition (tel--bare (list (nth 2 form) nil))))))))
+
 ;;;; named-let
 
 ;; (named-let NAME ((VAR INIT)...) BODY) is a loop in Emacs: a call of NAME
@@ -506,7 +554,7 @@ literal value: a quoted datum, a number or a string."
                      (symbolp (cadr form)))
            append (pcase (caddr form)
                     (`(quote ,datum) (list (cons (bare-symbol (cadr form)) (tel--bare datum))))
-                    ((and value (or (pred integerp) (pred stringp)))
+                    ((and value (or (pred integerp) (pred floatp) (pred stringp)))
                      (list (cons (bare-symbol (cadr form)) value))))))
 
 (defun tel--defined-names (forms)
@@ -627,8 +675,23 @@ Return the default values of the slots.  Blame WHERE."
                                             (cddr c) "")))
                        constructors "\n")
                       (if (tel-named-opaque named) "" "DecidableEq, ")))))
+    (`(,_ ,(and (pred symbolp) (pred identity) name) (lean ,(and (pred stringp) text)))
+     (when (string-empty-p (string-trim text))
+       (tel--fail form "tel-type needs a nonempty Lean type"))
+     (when (tel--named (bare-symbol name))
+       (tel--fail form "type %s is already defined" (bare-symbol name)))
+     (tel--define-name name form)
+     (let ((lean (format "(%s)" (string-trim text))))
+       (push (cons (bare-symbol name)
+                   (make-tel-named :name (bare-symbol name) :lean-name lean
+                                   :kind 'lean :opaque t))
+             tel--named-types)
+       (make-tel-item
+        :kind 'type :name (bare-symbol name) :form (tel--bare form) :pos pos
+        :lean-name lean :head "")))
     (_ (tel--fail form "expected (tel-type NAME (member SYMBOL...)), \
-(tel-type NAME (struct (SLOT TYPE)...)) or (tel-type NAME (or CASE...))"))))
+(tel-type NAME (struct (SLOT TYPE)...)), (tel-type NAME (or CASE...)) or \
+(tel-type NAME (lean \"TYPE\"))"))))
 
 (defun tel--relation-form (form pos)
   "Translate the tel-relation FORM at POS to an item.
@@ -713,7 +776,7 @@ that the file defines itself are left alone."
               ((not (memq symbol tel--file-functions))))
     (tel--fail form "%s is not a tel form; %s" symbol
                (if (eq symbol 'tel-deftheorem) "it is now called tel-theorem"
-                 "expected tel-declare, tel-theorem, tel-type, tel-relation or tel-lean"))))
+                 "expected tel-declare, tel-theorem, tel-type, tel-relation, tel-import, tel-external or tel-lean"))))
 
 (defun tel--dispatch (form pos forms)
   "Translate the top-level FORM at POS to a list of items.
@@ -724,6 +787,8 @@ FORMS are all forms of the file."
     ('tel-type (list (tel--type-form form pos forms)))
     ('tel-relation (list (tel--relation-form form pos)))
     ('tel-theorem (list (tel--theorem form pos)))
+    ('tel-import (tel--import-form form pos))
+    ('tel-external (list (tel--external-form form pos)))
     ('tel-lean (list (tel--lean-form form pos)))
     ((pred symbolp) (tel--check-unknown form))))
 
@@ -892,6 +957,9 @@ TERMINATION and USING are its line texts and facts."
   "Return the import lines that PROGRAM needs."
   (delete-dups
    (append
+    (cl-loop for item in (tel-program-items program)
+             when (eq (tel-item-kind item) 'import)
+             collect (concat "import " (tel-item-text item)))
     ;; Tel.Arith also tells grind the bounds of Elisp's mod on integers.
     (cl-loop for (module . marks) in '(("Tel.Lisp" "Tel.Lisp.") ("Tel.Arith" "Tel.Arith." "Int.fmod")
                                           ("Tel.Str" "Tel.Str." "isPrefixOf" "isSuffixOf") ("Tel.Match" "Tel.Match."))
@@ -1190,7 +1258,11 @@ of items; their proofs, side conditions included, are replaced by sorry."
           (let ((origin (list item (tel-item-pos item) nil nil)))
             (pcase (tel-item-kind item)
               ('lean (raw item) (out "" nil))
-              ('type (out (tel-item-head item) origin) (out "" nil))
+              ('import nil)
+              ('external nil)
+              ('type
+               (unless (string-empty-p (tel-item-head item))
+                 (out (tel-item-head item) origin) (out "" nil)))
               ('declare
                (when (eq item (car (tel-item-group item))) (out "mutual" nil))
                (out (tel-item-head item)
