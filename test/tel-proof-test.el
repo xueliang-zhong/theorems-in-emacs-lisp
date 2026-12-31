@@ -38,7 +38,7 @@ On failure return the error as a string."
          ("((intro h) (apply (half-pos (+ n 1) h)))"
           "intro h" "apply half_pos ((n : Int) + 1) h")
          ("(have (> (+ n 1) 0) :by (omega))" "have this : n + 1 > 0 := by"
-          "  first | omega | grind [Tel.Arith.mul_le_mul_of_le_left, Tel.Arith.mul_le_mul_of_le_right, Tel.Arith.mul_pos, Tel.Arith.int_mul_nonneg, Tel.Arith.int_mul_nonneg_of_nonpos, Tel.Arith.int_mul_pos, Tel.Arith.int_sq_nonneg, Tel.Arith.int_mul_le_mul_of_le_left, Tel.Arith.int_mul_le_mul_of_le_right, Tel.Arith.mul_add, Tel.Arith.add_mul, Tel.Arith.mul_sub_left_distrib, Tel.Arith.mul_div_left, Tel.Arith.mul_div_right, Tel.Arith.div_lt, Tel.Arith.div_le, Tel.Arith.div_mul_le, Tel.Arith.div_lt_of_lt_mul, Tel.Arith.le_div_iff_mul_le, Tel.Arith.div_le_of_le_mul, Tel.Arith.div_le_of_le_mul_comm, Tel.Arith.min_le_left, Tel.Arith.min_le_right, Tel.Arith.le_min, Tel.Arith.min_eq_left, Tel.Arith.min_eq_right, Tel.Arith.le_max_left, Tel.Arith.le_max_right, Tel.Arith.max_le, Tel.Arith.sub_le, Tel.Arith.sub_add_cancel, Tel.Arith.le_sub_iff_add_le, Tel.Arith.sub_eq_zero_of_le] | omega")
+          "  first | omega | grind [Tel.Arith.mul_le_mul_of_le_left, Tel.Arith.mul_le_mul_of_le_right, Tel.Arith.mul_pos, Tel.Arith.int_mul_nonneg, Tel.Arith.int_mul_nonneg_of_nonpos, Tel.Arith.int_mul_pos, Tel.Arith.int_sq_nonneg, Tel.Arith.int_mul_le_mul_of_le_left, Tel.Arith.int_mul_le_mul_of_le_right, Tel.Arith.int_sq_le_sq, Tel.Arith.int_le_nat_mul, Tel.Arith.int_natCast_nonneg, Tel.Arith.int_natCast_one, Tel.Arith.int_natCast_le, Tel.Arith.mul_add, Tel.Arith.add_mul, Tel.Arith.mul_sub_left_distrib, Tel.Arith.mul_div_left, Tel.Arith.mul_div_right, Tel.Arith.div_lt, Tel.Arith.div_le, Tel.Arith.div_mul_le, Tel.Arith.div_lt_of_lt_mul, Tel.Arith.le_div_iff_mul_le, Tel.Arith.div_le_of_le_mul, Tel.Arith.div_le_of_le_mul_comm, Tel.Arith.min_le_left, Tel.Arith.min_le_right, Tel.Arith.le_min, Tel.Arith.min_eq_left, Tel.Arith.min_eq_right, Tel.Arith.le_max_left, Tel.Arith.le_max_right, Tel.Arith.max_le, Tel.Arith.sub_le, Tel.Arith.sub_add_cancel, Tel.Arith.le_sub_iff_add_le, Tel.Arith.sub_eq_zero_of_le] | omega")
          ("((have p (= n n) :by ((simp) (rfl))) (exact p))"
           "have p : n = n := by" "  simp" "  rfl" "exact p")
          ("(induction n (zero (simp)) ((succ m ih) (rw ih) (rfl)))"
@@ -196,7 +196,68 @@ On failure return the error as a string."
     (should (equal (plist-get (car notes) :line) 3))
     (should (string-match-p "h : n < m\n⊢ n \\+ 1 ≤ m" (plist-get (car notes) :message)))))
 
-;;; tel-proof-test.el ends here
+
+(ert-deftest tel-proof-local-bindings-and-unfold-calls ()
+  "Proof-local let/abbrev bind terms and unfold-calls batches recursive calls."
+  (let* ((r (tel-check-program
+             (tel-test-read "
+\(defun my-add (n m) (if (= n 0) m (+ 1 (my-add (- n 1) m))))
+\(tel-declare my-add ((n nat) (m nat)) :returns nat :termination-by n)
+\(tel-theorem local-let ((n nat))
+  :prop (= (+ n 1) (+ 1 n))
+  :by ((let ((m (+ n 1)))
+         (abbrev k m)
+         (have h (= k (+ 1 n)) :by (omega))
+         (exact h))))
+\(tel-theorem unfold-calls-test ((n nat))
+  :prop (= (my-add (+ n 1) 0) (+ 1 (my-add n 0)))
+  :by ((unfold-calls (my-add (+ n 1) 0))))"))))
+    (should (equal (plist-get r :diagnostics) nil))
+    (should (equal (plist-get r :exit) 0))))
+
+(ert-deftest tel-proof-by-sequence-sugar ()
+  "Several tactics may follow :by directly, and one tactic still works."
+  (let ((r (tel-check-program
+            (tel-test-read "(tel-theorem seq ((n nat))
+  :prop (= n n)
+  :by (induction n (zero (rfl)) ((succ m ih) (rfl))))"))))
+    (should (equal (plist-get r :diagnostics) nil))
+    (should (equal (plist-get r :exit) 0)))
+  (should (equal (tel-test-proof "((n nat))" "(change (= n n)) (rfl)")
+                 '("change n = n" "rfl"))))
+
+(ert-deftest tel-proof-obtain-from ()
+  "Both (obtain PATTERN :from FACT) and the old form translate alike."
+  (let* ((text "(tel-theorem obt ((p prop) (q prop))
+  :prop (implies (and p q) :then (and q p))
+  :by ((intro h) (obtain (hp hq) :from h)
+       (constructor) (exact hq) (exact hp)))")
+         (p (tel-test-read text))
+         (r (tel-check-program p)))
+    (should (equal (tel-program-errors p) nil))
+    (should (equal (plist-get r :diagnostics) nil))
+    (should (equal (plist-get r :exit) 0)))
+  (let ((proof (tel-test-proof "((p prop) (q prop))"
+                              "((intro h) (obtain (hp hq) :from h) (exact hq))")))
+    (should (equal proof '("intro h" "obtain ⟨hp, hq⟩ := h" "exact hq")))))
+
+(ert-deftest tel-proof-lint-warnings ()
+  "Duplicate and unreferenced haves are warnings, not errors."
+  (let* ((r (tel-check-program
+             (tel-test-read "(tel-theorem lint ((n nat))
+  :prop (= n n)
+  :by ((have a (= n n) :by (rfl))
+       (have b (= n n) :by (rfl))
+       (have unused (= n n) :by (rfl))
+       (rfl)))")))
+         (warnings (cl-remove-if-not (lambda (d) (equal (plist-get d :severity) "warning"))
+                                     (plist-get r :diagnostics))))
+    (should (equal (plist-get r :exit) 0))
+    (should (>= (length warnings) 3))
+    (should (cl-some (lambda (d) (string-match-p "duplicate have" (plist-get d :message)))
+                     warnings))
+    (should (cl-some (lambda (d) (string-match-p "never used by name" (plist-get d :message)))
+                     warnings))))
 
 (ert-deftest tel-proof-local-theorem-with-parameters ()
   "A parameterized `have` is a local theorem, with its parameters in scope

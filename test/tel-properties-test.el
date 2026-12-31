@@ -120,4 +120,30 @@
       (should (cl-every (lambda (entry) (equal (cdr entry) "proved"))
                         (tel-test-status r))))))
 
+
+(ert-deftest tel-variant-selector-multiple-constructors ()
+  "A pcase selector with several constructors gets simp lemmas for each."
+  (let* ((program
+          (tel-test-read "
+(tel-type ty (member tint tbool))
+(tel-type val (or (vint int) (vbool bool)))
+(defun val-kind (v)
+  (pcase v
+    (\`(vint ,_) 'tint)
+    (\`(vbool ,_) 'tbool)))
+(tel-declare val-kind ((v val)) :returns ty)
+(tel-theorem val-kind-cons ((n int) (b bool))
+  :prop (and (equal (val-kind (list 'vint n)) 'tint)
+             (equal (val-kind (list 'vbool b)) 'tbool))
+  :by (simp))"))
+         (item (cl-find-if (lambda (i) (and (eq (tel-item-kind i) 'declare)
+                                             (eq (tel-item-name i) 'val-kind)))
+                           (tel-program-items program))))
+    (should-not (tel-program-errors program))
+    (should (string-match-p "val_kind" (tel-item-head item)))
+    (should (string-match-p "tel-simp:val_kind:vbool" (tel-item-head item)))
+    (let ((r (tel-check-program program)))
+      (should (equal (plist-get r :exit) 0))
+      (should (equal (plist-get r :diagnostics) nil)))))
+
 ;;; tel-properties-test.el ends here

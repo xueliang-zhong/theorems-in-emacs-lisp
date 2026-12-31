@@ -160,7 +160,8 @@ its form; add what makes it true, often a test in the code or a `:requires`.
 
 ## Proofs
 
-`:by` takes one tactic, `(omega)`, or a list, `((intro h) (omega))`. Names are
+`:by` takes one tactic, `(omega)`, or a list, `((intro h) (omega))`; several
+tactics may also follow `:by` directly, `:by (intro h) (omega)`. Names are
 Lisp names; a name that is not known is an error at its position, before Lean
 runs.
 
@@ -175,8 +176,9 @@ runs.
 | `(inject h [with e ...])`, `(change PROP)` | As in Lean |
 | `(have h P :by PROOF)`, `(have h :from FACT)` | An intermediate fact |
 | `(have (h (x T)...) P :by PROOF)` | A local theorem with parameters; the proof starts with `x` already in scope |
+| `(let ((x TERM)...) TACTIC...)`, `(abbrev x TERM)` | Pure proof-local value abbreviations, translated to Lean `let` |
 | `(loop-induction (f a ...) :invariant (lambda (p ...) P) CASE...)` | Prove `P` by `fun-induction` and apply it at the actual arguments `a`, keeping literals like `0` and `nil` |
-| `(obtain (x (h k)) FACT)` | Take a fact apart |
+| `(obtain (x (h k)) :from FACT)` | Take a fact apart; the older `(obtain PATTERN FACT)` also works |
 | `(split (h T...) ...)`, `(unfold f :at h)`, `(generalize TERM x :as e)` | |
 | `(simp FACT...)`, `(simp-only FACT... :at h)`, `(rw FACT... :at h)`, `(simpa ... :using FACT)`, `(simp-all)` | Rewrite; `(<- FACT)` goes backwards |
 | `(norm FACT...)`, `(no-unfold NAME...)`, `(rw FACT... :after TACTIC...)` | Normalize with only these facts, simplify without unfolding names, or run tactics before rewriting |

@@ -35,7 +35,7 @@
   parameters)                           ; for declare: Lean names of arguments
 
 (cl-defstruct tel-program
-  file buffer items errors
+  file buffer items errors warnings
   types)                                ; the value of `tel--named-types'
 
 (defun tel--line-col (program pos)
@@ -73,7 +73,8 @@
     (tel--fail form "expected (tel-theorem NAME ARGS :prop STATEMENT :by PROOF)"))
   (let* ((tel--in-statement t) (tel--sides nil)
          (symbol (bare-symbol (nth 1 form)))
-         (options (tel--options form (nthcdr 3 form) '(:prop :by :by-lean :types)))
+         (options (tel--options form (nthcdr 3 form)
+                                '(:prop :by :by-lean :types) '(:by)))
          (tel--named-types tel--named-types)
          (params (tel--declare-params (cddr (assq :types options))))
          (prop (or (assq :prop options)
@@ -344,36 +345,95 @@ returned by BODY."
                        (index (cl-position (bare-symbol result) vars :test #'eq)))
                   (and index (list (bare-symbol (car quoted)) fields index)))))))))))
 
+(defun tel--selector-clause (clause named)
+  "Parse one pcase CLAUSE of a unary selector on NAMED.
+Return (CTOR FIELDS . RHS), where FIELDS is a list of field names or nil
+and RHS is either an index into FIELDS or a Lean constant text; return nil
+when the clause is not a simple constructor case."
+  (when (and (proper-list-p clause) (= (length clause) 2))
+    (let ((pattern (car clause))
+          (result (cadr clause)))
+      (when (and (consp pattern) (symbolp (car pattern)))
+        (let* ((backquote (equal (symbol-name (car pattern)) "`"))
+               (quoted (cadr pattern))
+               (ctor (cond
+                      (backquote (if (consp quoted) (car quoted) quoted))
+                      ((and (eq (bare-symbol (car pattern)) 'quote)
+                            (symbolp quoted) (not (eq quoted nil)))
+                       (bare-symbol quoted))))
+               (fields (if (and backquote (consp quoted)) (cdr quoted) nil))
+               (c (and ctor (symbolp ctor) ctor
+                       (assq (bare-symbol ctor)
+                             (tel-named-constructors named)))))
+          (when (and c (proper-list-p fields)
+                     (= (length fields) (length (cddr c))))
+            (let* ((vars (mapcar
+                          (lambda (field)
+                            (and (consp field) (symbolp (car field))
+                                 (equal (symbol-name (car field)) ",")
+                                 (symbolp (cadr field))
+                                 (let ((v (bare-symbol (cadr field))))
+                                   (and (not (eq v '_)) v))))
+                          fields))
+                   (field-index (and result (symbolp result)
+                                     (not (eq result t))
+                                     (cl-position (bare-symbol result)
+                                                  vars :test #'eq)))
+                   (constant
+                    (cond
+                     (field-index (cons 'field field-index))
+                     ((and (consp result)
+                           (eq (bare-symbol (car result)) 'quote))
+                      (cons 'constant (bare-symbol (cadr result))))
+                     ((or (integerp result) (stringp result)
+                          (memq result '(t nil)))
+                      (cons 'constant result)))))
+              (when constant
+                (list (bare-symbol (car c)) vars constant)))))))))
+
 (defun tel--selector-simp-line (definition fn lean-name params)
-  "Return a specialized simp theorem for a simple selector DEFUN, or nil.
+  "Return specialized simp theorems for a simple pcase selector DEFUN, or nil.
 DEFINITION is (POS ARGLIST . BODY), FN the declared function, LEAN-NAME its
-Lean name, and PARAMS its argument list.  The theorem only rewrites the
-function applied to a constructor, not the function on general values."
+Lean name, and PARAMS its argument list.  The theorems only rewrite the
+function applied to constructors, not the function on general values."
   (when (and (null (tel-function-recursive fn))
              (proper-list-p params) (= (length params) 1))
     (pcase-let* ((`(,_ ,arglist . ,body) definition))
-      (when (and (proper-list-p arglist) (= (length arglist) 1))
-        (let* ((arg (car arglist))
-               (info (tel--selector-field (tel--bare body) arg))
-               (argtype (cadr (car params))))
-          (when (and info (tel--variant-p argtype))
-            (pcase-let* ((`(,ctor ,fields ,index) info)
-                         (named (tel--named argtype))
-                         (c (assq ctor (tel-named-constructors named)))
-                         (types (cddr c)))
-              (when (and c (= (length fields) (length types)))
-                (let* ((binders (cl-loop for ty in types for i from 0
-                                         collect (format "(tel_a%d : %s)" i
-                                                         (tel--lean-type ty))))
-                       (args (cl-loop for _ in types for i from 0
-                                      collect (format "tel_a%d" i)))
-                       (lhs (format "%s (%s.%s %s)" lean-name
-                                    (tel-named-lean-name named) (cadr c)
-                                    (string-join args " ")))
-                       (rhs (format "tel_a%d" index))
-                       (tname (format "«tel-simp:%s:%s»" lean-name (cadr c))))
-                  (format "@[simp] theorem %s %s :\n    %s = %s := by\n  rfl"
-                          tname (string-join binders " ") lhs rhs))))))))))
+      (when (and (proper-list-p arglist) (= (length arglist) 1)
+                 (consp (tel--bare body))
+                 (eq (car (tel--bare body)) 'pcase))
+        (let* ((argtype (cadr (car params)))
+               (named (and (tel--variant-p argtype) (tel--named argtype)))
+               (clauses (cddr (tel--bare body)))
+               (rettype (tel-function-type fn)))
+          (when named
+            (let (lines)
+              (dolist (clause clauses)
+                (let ((parsed (tel--selector-clause clause named)))
+                  (when parsed
+                    (pcase-let* ((`(,ctor ,_fields ,rhs) parsed)
+                                 (c (assq ctor (tel-named-constructors named)))
+                                 (types (cddr c))
+                                 (binders (cl-loop for ty in types for i from 0
+                                                   collect (format "(tel_a%d : %s)" i
+                                                                   (tel--lean-type ty))))
+                                 (args (cl-loop for _ in types for i from 0
+                                                collect (format "tel_a%d" i)))
+                                 (lhs (format "%s (%s.%s%s)" lean-name
+                                              (tel-named-lean-name named) (cadr c)
+                                              (if args
+                                                  (concat " " (string-join args " "))
+                                                "")))
+                                 (rhs-text
+                                  (pcase rhs
+                                    (`(field . ,i) (format "tel_a%d" i))
+                                    (`(constant . ,value)
+                                     (tel--at (tel--data value rettype clause) 0))))
+                                 (tname (format "«tel-simp:%s:%s»" lean-name (cadr c))))
+                      (push (format "@[simp] theorem %s %s :\n    %s = %s := by\n  rfl"
+                                    tname (string-join binders " ") lhs rhs-text)
+                            lines)))))
+              (when lines (string-join (nreverse lines) "\n")))))))))
 
 (defun tel--declare (form pos forms)
   "Translate the tel-declare FORM at POS; its defun is among FORMS.
@@ -841,6 +901,128 @@ that the file defines itself are left alone."
                (if (eq symbol 'tel-deftheorem) "it is now called tel-theorem"
                  "expected tel-declare, tel-theorem, tel-type, tel-relation, tel-import, tel-external or tel-lean"))))
 
+(defun tel--lint-occurred-p (name form)
+  "Return non-nil when symbol NAME occurs in FORM outside quoted data."
+  (cond
+   ((symbolp form) (eq (bare-symbol form) name))
+   ((consp form)
+    (if (and (symbolp (car form))
+             (memq (bare-symbol (car form)) '(quote function)))
+        nil
+      (cl-some (lambda (x) (tel--lint-occurred-p name x)) form)))
+   (t nil)))
+
+(defun tel--lint-automation-p (forms)
+  "Return non-nil when FORMS contains anywhere a tactic that may use hypotheses."
+  (cl-labels ((walk (x)
+                (cond
+                 ((not (consp x)) nil)
+                 ((and (symbolp (car x))
+                       (memq (bare-symbol (car x))
+                             '(grind omega simp simp-only simpa simp-all norm)))
+                  t)
+                 ((memq (car x) '(quote function)) nil)
+                 (t (cl-some #'walk x)))))
+    (walk forms)))
+
+(defun tel--lint-proof (proof)
+  "Return warning entries (POS NAME . MESSAGE) for the proof form PROOF."
+  (when (consp proof)
+    (tel--lint-tactics
+     (if (consp (car proof)) proof (list proof)))))
+
+(defun tel--lint-tactics (tactics)
+  "Return warning entries for the tactic sequence TACTICS."
+  (let ((seen nil) (warnings nil))
+    (cl-loop for tail on tactics
+             for tactic = (car tail)
+             when (and (consp tactic) (symbolp (car tactic)))
+             do
+             (let ((head (bare-symbol (car tactic))))
+               (pcase head
+                 ('have
+                  (let* ((parts (condition-case nil
+                                    (tel--split-options (cdr tactic) '(:by :from))
+                                  (error nil)))
+                         (args (car parts))
+                         (options (cdr parts))
+                         (by (cdr (assq :by options)))
+                         (from (cddr (assq :from options)))
+                         (name (cond ((and (consp (car args))
+                                           (symbolp (car (car args))))
+                                      (car (car args)))
+                                     ((car args) (car args))))
+                         (prop (cond ((and (consp (car args))
+                                           (proper-list-p (cdr (car args)))
+                                           (cdr args))
+                                      (cadr args))
+                                     (from nil)
+                                     ((and (cdr args) (null from))
+                                      (cadr args))
+                                     (t (car args))))
+                         (key (if from (list 'from (tel--bare from))
+                                (tel--bare prop))))
+                    (when seen
+                      (let ((first (assoc key seen)))
+                        (when first
+                          (push (cons (or (tel--find-pos tactic) tel--form-pos)
+                                      (cons 'lint
+                                            (format "duplicate have%s: repeats %s"
+                                                    (if name
+                                                        (format " %s" name)
+                                                      "")
+                                                    (if (cdr first)
+                                                        (format "have %s" (cdr first))
+                                                      "an earlier have"))))
+                                warnings))))
+                    (push (cons key (and (symbolp name) (bare-symbol name))) seen)
+                    (when (and (symbolp name) name
+                               (not (eq (bare-symbol name) '_))
+                               (not (tel--lint-occurred-p (bare-symbol name) (cdr tail)))
+                               (not (tel--lint-automation-p (cdr tail))))
+                      (push (cons (or (tel--find-pos tactic) tel--form-pos)
+                                  (cons 'lint
+                                        (format "have %s is never used by name in the rest of this proof"
+                                                (bare-symbol name))))
+                            warnings))
+                    (when by (setq warnings (append (tel--lint-proof by) warnings)))))
+                 ((or 'induction 'cases)
+                  (dolist (c (cddr tactic))
+                    (when (and (consp c) (consp (cdr c)))
+                      (setq warnings (append (tel--lint-proof (cdr c)) warnings)))))
+                 ('by-cases
+                  (dolist (c (cdddr tactic))
+                    (when (consp c)
+                      (setq warnings (append (tel--lint-proof (cdr c)) warnings)))))
+                 ('split
+                  (dolist (c (cdr tactic))
+                    (when (and (consp c) (consp (cdr c)))
+                      (setq warnings (append (tel--lint-proof (cdr c)) warnings)))))
+                 ((or 'all-goals 'goal)
+                  (setq warnings (append (tel--lint-proof (cdr tactic)) warnings)))
+                 ('let
+                  (setq warnings (append (tel--lint-proof (cddr tactic)) warnings)))
+                 ('abbrev
+                  (setq warnings (append (tel--lint-proof (cdddr tactic)) warnings))))))
+    (nreverse warnings)))
+
+(defun tel--lint-forms (forms)
+  "Return warning entries (POS NAME . MESSAGE) for the top-level FORMS."
+  (let (warnings)
+    (pcase-dolist (`(,pos . ,form) forms)
+      (when (and (consp form)
+                 (eq (car form) 'tel-theorem))
+        (let* ((options (condition-case nil
+                            (tel--options form (nthcdr 3 form)
+                                          '(:prop :by :by-lean :types) '(:by))
+                          (error nil)))
+               (by (and options (cdr (assq :by options)))))
+          (when by
+            (let ((found (tel--lint-proof (cdr by))))
+              (dolist (w found)
+                (push (list (or (car w) pos) 'lint (cddr w)) warnings)))))))
+    (nreverse warnings)))
+
 (defun tel--dispatch (form pos forms)
   "Translate the top-level FORM at POS to a list of items.
 Return nil if it is not ours or not complete yet.
@@ -873,9 +1055,12 @@ FORMS are all forms of the file."
                       (tel-program-errors program))))
       (condition-case err
           (let* ((tel--file-functions nil)
-                 (forms (tel--expand-loops (tel--read-forms)))
+                 (raw (tel--read-forms))
+                 (warnings (tel--lint-forms raw))
+                 (forms (tel--expand-loops raw))
                  (tel--file-functions (tel--defined-names forms))
                  (tel--file-constants (tel--defined-constants forms)))
+            (setf (tel-program-warnings program) warnings)
             (pcase-dolist (`(,pos . ,form) forms)
               (let ((tel--form-pos pos))
                 (condition-case err

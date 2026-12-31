@@ -80,6 +80,25 @@
   :by ((intro n xs h) (have k (< 0 (+ n (length xs))) :by (omega)) (omega)))"))))
     (should (equal (plist-get r :diagnostics) nil))))
 
+
+(ert-deftest tel-arith-int-bridges ()
+  "Standard Nat/Int and abs facts are available to (grind *)."
+  (let ((r (tel-check-program (tel-test-read "
+\(tel-theorem sq-bound ((a int) (T int))
+  :prop (implies (<= (- T) a) (<= a T) :then (<= (* a a) (* T T)))
+  :by ((intro h1 h2) (grind *)))
+\(tel-theorem nat-mul ((m nat) (x int))
+  :prop (implies (<= 1 m) (<= 0 x) :then (<= x (* m x)))
+  :by ((intro hm hx) (grind *)))
+\(tel-theorem abs-pos ((x int))
+  :prop (implies (<= 0 x) :then (= (abs x) x))
+  :by ((intro h) (grind abs)))
+\(tel-theorem abs-neg ((x int))
+  :prop (implies (<= x 0) :then (= (abs x) (- x)))
+  :by ((intro h) (grind abs)))"))))
+    (should (equal (plist-get r :diagnostics) nil))
+    (should (equal (plist-get r :exit) 0))))
+
 ;;; tel-arith-test.el ends here
 
 (ert-deftest tel-arith-min-max-sub-and-omega-fallback ()

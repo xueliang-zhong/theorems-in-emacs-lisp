@@ -144,13 +144,13 @@ better in at least one."
              (constructor)
              (goal
               (intro h)
-              (obtain (hm hn) h)
+              (obtain (hm hn) :from h)
               (constructor)
               (grind)
               (exact hn))
              (goal
               (intro h)
-              (obtain (hm hn) h)
+              (obtain (hm hn) :from h)
               (cases hm
                 ((inl same)
                  (rw same :at hn)
@@ -174,13 +174,13 @@ better in at least one."
                 ((inr rest)
                  (have piece :from (ih))
                  (rw piece :at rest)
-                 (obtain (hm hn) rest)
+                 (obtain (hm hn) :from rest)
                  (constructor)
                  (grind)
                  (exact hn))))
              (goal
               (intro h)
-              (obtain (hm hnd) h)
+              (obtain (hm hnd) :from h)
               (cases hm
                 ((inl same)
                  (rw same)
@@ -233,8 +233,8 @@ better in at least one."
   :by ((intro hp hq)
        (have sp :from (pareto-frontier-sound p points hp))
        (have sq :from (pareto-frontier-sound q points hq))
-       (obtain (pin pnd) sp)
-       (obtain (qin qnd) sq)
+       (obtain (pin pnd) :from sp)
+       (obtain (qin qnd) :from sq)
        (intro hdom)
        (have bad :from (dominated-by-any-of-member p q points qin hdom))
        (rw bad :at pnd)

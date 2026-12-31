@@ -115,7 +115,7 @@
           (cases i
             (zero (grind))
             ((succ k)
-             (obtain (h1 h2 h3 hrec) h)
+             (obtain (h1 h2 h3 hrec) :from h)
              (simp :at lt)
              (have small (< k (length xs)) :by (omega))
              (have ihrec :from (ih (+ dist 1) k hrec small))
@@ -135,7 +135,7 @@
          (nil (grind))
          ((cons x xs ih)
           (simp (queens-safe (cons x xs)) :at h)
-          (obtain (hfits hsafe) h)
+          (obtain (hfits hsafe) :from h)
           (cases i
             (zero
              (cases j
@@ -166,7 +166,7 @@
   :prop (not (queens-solution-p 2 qs))
   :by ((intro h)
        (simp queens-solution-p :at h)
-       (obtain (len below safe) h)
+       (obtain (len below safe) :from h)
        (cases qs
          (nil (grind))
          ((cons a qsa)
@@ -185,7 +185,7 @@
   :prop (not (queens-solution-p 3 qs))
   :by ((intro h)
        (simp queens-solution-p :at h)
-       (obtain (len below safe) h)
+       (obtain (len below safe) :from h)
        (cases qs
          (nil (grind))
          ((cons a qsa)
@@ -216,7 +216,7 @@
                             (not (= (+ (nth j qs) j) (+ (nth i qs) i)))))
   :by ((intro h hi hj hij)
        (simp queens-solution-p :at h)
-       (obtain (len below safe) h)
+       (obtain (len below safe) :from h)
        (have mem (member (nth i qs) qs) :by (grind nth))
        (have bound (< (nth i qs) n)
              :by (exact (queens-below-member n qs (nth i qs) below mem)))

@@ -338,7 +338,8 @@ functions and type parameters, and are used in statements and `:requires`.
 
 ### Proofs
 
-`:by` takes one tactic or a list of tactics. The names in them are Lisp names:
+`:by` takes one tactic or a list of tactics; several tactics may also follow
+`:by` directly, without an extra enclosing list. The names in them are Lisp names:
 declared functions, earlier theorems, and whatever the proof has introduced. A
 misspelt name is reported at its position before Lean runs.
 
@@ -350,7 +351,8 @@ misspelt name is reported at its position before Lean runs.
 | `(cases (f x) :as h CASE...)` | Case analysis on a value; `h` is the equation |
 | `(by-cases h PROP (t T...) (nil T...))` | Distinguish whether PROP holds |
 | `(have h PROP :by PROOF)`, `(have h :from FACT)`, `(have (h (x T)...) PROP :by PROOF)` | Prove or name an intermediate fact; with parameters, a local theorem usable as `(h ...)` |
-| `(obtain (x (h k)) FACT)` | Take a fact apart; `(x nat)` gives a name a type |
+| `(obtain (x (h k)) :from FACT)` | Take a fact apart; `(x nat)` gives a name a type. The old form without `:from` is also accepted |
+| `(let ((x TERM)...) TACTIC...)`, `(abbrev x TERM)` | Pure proof-local value abbreviations, translated to Lean `let` |
 | `(fun-induction (f x) [:args (a ...)] CASE...)`, `(fun-cases (f x) CASE...)` | Follow the recursion or the branches of `f`; a case `((x h ih) T...)` names the arguments that change, the conditions and the induction hypotheses. `:args` adds arguments omitted after the function name |
 | `(loop-induction (f a ...) :invariant (lambda (p ...) P) CASE...)` | Prove `P` for every call by `fun-induction`, without generalizing the concrete initial arguments `a`, then apply it at `a`; `P` may imply what is left to prove |
 | `(mutual-induction f)` | For functions that call each other; see below |
@@ -361,6 +363,7 @@ misspelt name is reported at its position before Lean runs.
 | `(grind FACT...)` | General automation |
 | `(omega)` | Linear arithmetic, Lisp division included |
 | `(unfold f ... :at h)` | Replace functions by their definitions |
+| `(unfold-calls (f x) (g y) ...)` | Unfold several named recursive calls in one step |
 | `(exact FACT)`, `(apply FACT)`, `(exists TERM)` | Use a fact, give a witness |
 | `(split (h T...) ...)` | Split an `if`; each case names its condition. `(split)` alone leaves the goals |
 | `(if-true h)`, `(if-false h)` | Rewrite an `if` whose condition (or negation) is the fact `h` |

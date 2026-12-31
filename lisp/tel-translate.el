@@ -1797,17 +1797,36 @@ WHAT is the value of `tel--struct-function'."
                                               (tel--show (car form)) slot))
                                  (tel--term default nil type))))))))
 
-(defun tel--options (form rest allowed)
-  "Return REST of FORM as an alist, checking its keys against ALLOWED."
+(defun tel--options (form rest allowed &optional multi)
+  "Return REST of FORM as an alist, checking its keys against ALLOWED.
+Keys in the list MULTI may take several consecutive forms as their value;
+they are collected into one list, or one form when only one is present."
   (let (out)
     (while rest
       (let ((key (and (symbolp (car rest)) (bare-symbol (car rest)))))
         (unless (memq key allowed)
           (tel--fail form "unexpected %s" (tel--show (car rest))))
-        (when (or (null (cdr rest)) (assq key out))
+        (when (assq key out)
           (tel--fail (car rest) "%s needs exactly one value" key))
-        (push (cons key (cons (car rest) (cadr rest))) out)
-        (setq rest (cddr rest))))
+        (if (memq key multi)
+            (let ((values nil))
+              (setq rest (cdr rest))
+              (while (and rest
+                          (not (let ((next (and (symbolp (car rest))
+                                                (bare-symbol (car rest)))))
+                                 (memq next allowed))))
+                (push (pop rest) values))
+              (setq values (nreverse values))
+              (unless values
+                (tel--fail (if rest (car rest) form) "%s needs a value" key))
+              (push (cons key (cons key (if (= (length values) 1)
+                                             (car values)
+                                           values)))
+                    out))
+          (when (or (null (cdr rest)) )
+            (tel--fail (car rest) "%s needs exactly one value" key))
+          (push (cons key (cons (car rest) (cadr rest))) out)
+          (setq rest (cddr rest)))))
     out))
 
 (defun tel--compound (form env type)

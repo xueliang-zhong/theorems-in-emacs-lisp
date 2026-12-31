@@ -59,6 +59,45 @@ theorem int_mul_le_mul_of_le_right {c b : Int} (a : Int) (ha : 0 ≤ a) (h : c �
   Int.mul_le_mul_of_nonneg_left h ha
 grind_pattern int_mul_le_mul_of_le_right => c ≤ b, a * b
 
+/-- Standard bridges between `Nat` and `Int`, and integer absolute value
+facts, so examples need not repeat elementary coercions and bounds. -/
+
+theorem int_natCast_nonneg (n : Nat) : 0 ≤ (n : Int) := Int.natCast_nonneg n
+
+theorem int_natCast_one : ((1 : Nat) : Int) = 1 := rfl
+
+theorem int_natCast_le {a b : Nat} (h : a ≤ b) : (a : Int) ≤ (b : Int) := by
+  exact_mod_cast h
+
+theorem int_le_nat_mul {m : Nat} {x : Int} (hm : 1 ≤ m) (hx : 0 ≤ x) :
+    x ≤ (m : Int) * x := by
+  have hm' : (1 : Int) ≤ (m : Int) := by exact_mod_cast hm
+  have h := Int.mul_le_mul_of_nonneg_right hm' hx
+  simpa using h
+
+theorem int_sq_le_sq {a T : Int} (h1 : -T ≤ a) (h2 : a ≤ T) : a * a ≤ T * T := by
+  have p1 : 0 ≤ T - a := by omega
+  have p2 : 0 ≤ T + a := by omega
+  have h : 0 ≤ (T - a) * (T + a) := Int.mul_nonneg p1 p2
+  have e : T * T - a * a = (T - a) * (T + a) := by grind
+  omega
+
+theorem int_natAbs_nonneg (a : Int) : 0 ≤ (a.natAbs : Int) :=
+  Int.natCast_nonneg a.natAbs
+
+theorem int_natAbs_of_nonneg {a : Int} (h : 0 ≤ a) : (a.natAbs : Int) = a :=
+  Int.natAbs_of_nonneg h
+
+theorem int_natAbs_of_nonpos {a : Int} (h : a ≤ 0) : (a.natAbs : Int) = -a := by
+  have h' : 0 ≤ -a := by omega
+  simpa [Int.natAbs_neg] using Int.natAbs_of_nonneg (a := -a) h'
+
+grind_pattern int_le_nat_mul => (m : Int) * x
+grind_pattern int_natAbs_nonneg => (a.natAbs : Int)
+grind_pattern int_natAbs_of_nonneg => (a.natAbs : Int)
+grind_pattern int_natAbs_of_nonpos => (a.natAbs : Int)
+grind_pattern int_sq_le_sq => -T ≤ a, a ≤ T, a * a
+
 theorem mul_div_left {a b : Nat} (h : 0 < a) : a * b / a = b := Nat.mul_div_cancel_left b h
 grind_pattern mul_div_left => a * b / a
 

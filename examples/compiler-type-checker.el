@@ -102,7 +102,7 @@
          (cases (eval-expr c) :as ev
            ((vint n)
             (rw ev :at vtc)
-            (simp value-type :at vtc))
+            (simp :at vtc))
            ((vbool p)
             (grind infer eval-expr value-type))))))
 

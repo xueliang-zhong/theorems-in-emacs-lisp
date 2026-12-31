@@ -85,10 +85,10 @@
         (nil (simp (cs-cross-row p nil) (cs-norm-right nil)
                    (cs-norm-left nil) (cs-dot nil)))
         ((cons q qs ih)
-         (simp (cs-cross-row p (cons q qs)))
-         (simp (cs-norm-right (cons q qs)))
-         (simp (cs-norm-left (cons q qs)))
-         (simp (cs-dot (cons q qs)))
+         (unfold-calls (cs-cross-row p (cons q qs))
+                       (cs-norm-right (cons q qs))
+                       (cs-norm-left (cons q qs))
+                       (cs-dot (cons q qs)))
          (rw ih)
          (grind))))
 
@@ -99,14 +99,10 @@
         (nil (simp (cs-cross-row p nil)))
         ((cons q qs ih)
          (simp (cs-cross-row p (cons q qs)))
-         (have sq (<= 0 (* (- (* (car p) (cdr q))
-                               (* (car q) (cdr p)))
-                            (- (* (car p) (cdr q))
-                               (* (car q) (cdr p)))))
-               :by (exact (cs-int-square-nonnegative
-                           (- (* (car p) (cdr q))
-                              (* (car q) (cdr p))))))
-         (omega))))
+         (let ((d (- (* (car p) (cdr q)) (* (car q) (cdr p)))))
+           (have sq (<= 0 (* d d))
+                 :by (exact (cs-int-square-nonnegative d)))
+           (omega)))))
 
 (tel-theorem cs-lagrange-nonnegative
     ((pairs (list (cons int int))))
@@ -130,19 +126,19 @@
                    (cs-dot nil) (cs-lagrange nil)))
         ((cons p rest ih)
          (have row :from (cs-cross-row-expansion p rest))
-         (simp (cs-lagrange (cons p rest)))
-         (simp (cs-norm-left (cons p rest)))
-         (simp (cs-norm-right (cons p rest)))
-         (simp (cs-dot (cons p rest)))
+         (unfold-calls (cs-lagrange (cons p rest))
+                       (cs-norm-left (cons p rest))
+                       (cs-norm-right (cons p rest))
+                       (cs-dot (cons p rest)))
          (grind))))
 
 (tel-theorem cauchy-schwarz
     ((pairs (list (cons int int))))
   :prop (<= (* (cs-dot pairs) (cs-dot pairs))
             (* (cs-norm-left pairs) (cs-norm-right pairs)))
-  :by ((have lagrange :from (cs-lagrange-identity pairs))
-       (have nonnegative :from (cs-lagrange-nonnegative pairs))
-       (grind)))
+  :by (have lagrange :from (cs-lagrange-identity pairs))
+      (have nonnegative :from (cs-lagrange-nonnegative pairs))
+      (grind))
 
 ;;;; Concrete checks
 

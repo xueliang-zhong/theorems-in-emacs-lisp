@@ -143,7 +143,7 @@ compares C's offer with surviving to receive 100."
   :prop (not (two-player-passes-p b c))
   :by ((intro h)
        (simp two-player-passes-p :at h)
-       (obtain (sum votes) h)
+       (obtain (sum votes) :from h)
        (have one (= (two-player-yes-votes b c) 1)
              :by (exact (two-player-yes-votes-is-one b c sum)))
        (rw one :at votes)
@@ -193,7 +193,7 @@ compares C's offer with surviving to receive 100."
   :prop (implies (three-player-passes-p a b c) :then (<= a 100))
   :by ((intro h)
        (simp three-player-passes-p :at h)
-       (obtain (sum votes) h)
+       (obtain (sum votes) :from h)
        (omega)))
 
 (tel-theorem three-player-unique-optimal ((a nat) (b nat) (c nat))
@@ -201,7 +201,7 @@ compares C's offer with surviving to receive 100."
                  :then (and (= b 0) (= c 0)))
   :by ((intro h eq)
        (simp three-player-passes-p :at h)
-       (obtain (sum votes) h)
+       (obtain (sum votes) :from h)
        (omega)))
 
 (tel-theorem three-player-solution ()

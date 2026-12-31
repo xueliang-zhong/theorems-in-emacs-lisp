@@ -322,8 +322,13 @@ Lean.  If NESTED, the text can be used as an argument."
         Tel.Arith.int_mul_nonneg Tel.Arith.int_mul_nonneg_of_nonpos
         Tel.Arith.int_mul_pos Tel.Arith.int_sq_nonneg
         Tel.Arith.int_mul_le_mul_of_le_left Tel.Arith.int_mul_le_mul_of_le_right
+        Tel.Arith.int_sq_le_sq Tel.Arith.int_le_nat_mul
+        Tel.Arith.int_natCast_nonneg Tel.Arith.int_natCast_one Tel.Arith.int_natCast_le
         Tel.Arith.mul_add Tel.Arith.add_mul Tel.Arith.mul_sub_left_distrib)
        nil)
+    (abs (Tel.Arith.int_natAbs_nonneg Tel.Arith.int_natAbs_of_nonneg
+          Tel.Arith.int_natAbs_of_nonpos)
+         (Tel.Arith.int_natAbs_of_nonneg Tel.Arith.int_natAbs_of_nonpos))
     (/ (Tel.Arith.mul_div_left Tel.Arith.mul_div_right Tel.Arith.div_lt Tel.Arith.div_le
         Tel.Arith.div_mul_le Tel.Arith.div_lt_of_lt_mul Tel.Arith.le_div_iff_mul_le
         Tel.Arith.div_le_of_le_mul Tel.Arith.div_le_of_le_mul_comm)
@@ -432,7 +437,7 @@ tactic if it can use a list property as a fact."
   '(intro induction cases simp simp-only grind omega rw unfold exact apply exists
     have all-goals goal lean by-cases split obtain subst revert funext show simpa
     simp-all fun-induction fun-cases mutual-induction generalize hole
-    if-true if-false inject change norm no-unfold loop-induction)
+    if-true if-false inject change norm no-unfold loop-induction let abbrev unfold-calls)
   "Tactics that `tel--tactic' treats one by one.")
 
 (defun tel--proof (form env where)
@@ -888,6 +893,80 @@ part for each function that F is mutually recursive with, itself included."
                              (format "apply %s %s" theorem (string-join motives " "))))
             env))))
 
+(defun tel--proof-let (form env indent)
+  "Translate (let ((NAME TERM)...) TACTIC...) in ENV at INDENT.
+The bindings are pure proof-local abbreviations, translated to Lean `let`."
+  (pcase-let* ((`(,_ ,bindings . ,body) form))
+    (unless (and (proper-list-p bindings) bindings)
+      (tel--fail form "expected (let ((NAME TERM)...) TACTIC...)"))
+    (unless body
+      (tel--fail form "let needs a tactic body"))
+    (let ((seen nil) (lets nil) (binders nil))
+      (dolist (b bindings)
+        (unless (and (proper-list-p b) (= (length b) 2)
+                     (symbolp (car b)) (car b))
+          (tel--fail (if b b form) "expected (NAME TERM), got %s" (tel--show b)))
+        (let* ((symbol (tel--check-local (car b)))
+               (term (cadr b))
+               (type (tel--infer term env)))
+          (when (memq symbol seen)
+            (tel--fail (car b) "let binds %s more than once" (tel--show (car b))))
+          (unless (tel--known-type type)
+            (tel--fail term "cannot tell the type of %s" (tel--show term)))
+          (when (eq type 'prop)
+            (tel--fail term "let binds a value, not a proposition"))
+          (push symbol seen)
+          (push (list symbol type term) lets)))
+      (setq lets (nreverse lets))
+      ;; Bind all names before emitting lines; terms were translated in ENV.
+      (let* ((translated
+              (cl-loop for (symbol type term) in lets
+                       collect (let ((value (tel--term term env type)))
+                                 (unless (eq (tel-term-type value) type)
+                                   (tel--fail term "%s has type %s, but %s is needed"
+                                              (tel--show term) (tel--type-name (tel-term-type value))
+                                              (tel--type-name type)))
+                                 (list symbol type value))))
+             (inner env)
+             (lines nil))
+        (dolist (entry translated)
+          (pcase-let* ((`(,symbol ,type ,value) entry)
+                       (`(,next . ,lean) (tel--introduce symbol type inner)))
+            (setq inner next)
+            (push (tel--line form indent
+                             (format "let %s : %s := %s" lean
+                                     (tel--lean-type type)
+                                     (tel--at (tel--ascribe value) 0)))
+                  lines)
+            (push (list symbol type lean) binders)))
+        (let ((current inner) (body-lines nil))
+          (dolist (tactic body)
+            (pcase-let ((`(,more . ,after) (tel--tactic tactic current indent)))
+              (setq body-lines (append body-lines more)
+                    current after)))
+          (cons (append (nreverse lines) body-lines) current))))))
+
+(defun tel--abbrev (form env indent)
+  "Translate (abbrev NAME TERM) as a proof-local abbreviation for later tactics."
+  (pcase form
+    (`(,_ ,name ,term)
+     (unless (and (symbolp name) name)
+       (tel--fail (if name name form) "abbrev needs a variable name"))
+     (let* ((symbol (tel--check-local name))
+            (type (tel--infer term env)))
+       (unless (tel--known-type type)
+         (tel--fail term "cannot tell the type of %s" (tel--show term)))
+       (when (eq type 'prop)
+         (tel--fail term "abbrev binds a value, not a proposition"))
+       (let ((value (tel--term term env type)))
+         (pcase-let ((`(,inner . ,lean) (tel--introduce symbol type env)))
+           (cons (list (tel--line form indent
+                                  (format "let %s : %s := %s" lean
+                                          (tel--lean-type type)
+                                          (tel--at (tel--ascribe value) 0))))
+                 inner)))))
+    (_ (tel--fail form "expected (abbrev NAME TERM)"))))
+
 (defun tel--tactic (form env indent)
   "Translate the tactic FORM in ENV at INDENT.
 Return (LINES . ENV), with ENV as it is for the next tactic."
@@ -922,6 +1001,19 @@ Return (LINES . ENV), with ENV as it is for the next tactic."
        (cons (list (tel--line form indent "trace_state" 'hole)
                    (tel--line form indent "sorry"))
              env))
+      (`(let ,_ . ,_) (tel--proof-let form env indent))
+      (`(abbrev ,_ ,_ . ,_) (tel--abbrev form env indent))
+      (`(unfold-calls . ,args)
+       (pcase-let* ((`(,calls . ,options) (tel--split-options args '(:at))))
+         (unless calls (tel--fail form "unfold-calls needs a function call"))
+         (dolist (call calls)
+           (unless (and (consp call) (symbolp (car call)) (car call))
+             (tel--fail (if call call form) "expected a function call, got %s"
+                        (tel--show call)))
+           (unless (eq (car (tel--lookup-fact (car call) env)) 'function)
+             (tel--fail call "%s is not a declared function" (tel--show (car call)))))
+         (one (concat "simp" (tel--fact-list calls env nil nil)
+                      (tel--location options env)))))
       (`(generalize ,term ,name . ,rest)
        (pcase-let* ((options (tel--options form rest '(:as)))
                     (type (tel--infer term env))
@@ -939,11 +1031,17 @@ Return (LINES . ENV), with ENV as it is for the next tactic."
       (`(split . ,cases)
        (cons (cons (tel--line form indent "split") (tel--branches form cases env indent))
              env))
-      (`(obtain ,pattern ,fact)
-       (pcase-let ((text (tel--fact fact env))
-                   (`(,inner . ,left) (tel--pattern pattern env)))
-         (setq env inner)
-         (one (format "obtain %s := %s" left text))))
+      (`(obtain ,pattern . ,rest)
+       (let ((fact
+              (pcase rest
+                (`(:from ,fact) fact)
+                (`(,fact) fact)
+                (_ (tel--fail form
+                              "expected (obtain PATTERN :from FACT) or (obtain PATTERN FACT)")))))
+         (pcase-let ((text (tel--fact fact env))
+                     (`(,inner . ,left) (tel--pattern pattern env)))
+           (setq env inner)
+           (one (format "obtain %s := %s" left text)))))
       (`(,(and op (or 'if-true 'if-false)) ,h)
        (one (format "rw [if_%s %s]"
                     (if (eq (bare-symbol op) 'if-true) "pos" "neg")

@@ -434,16 +434,22 @@ Return (STATUSES . DIAGNOSTICS); STATUSES maps items to (STATUS . AXIOMS)."
                    unless (tel-item-proof item)
                    collect (tel--diagnostic program (tel-item-pos item)
                                             (tel-item-name item)
-                                            "incomplete: no :by proof"))))
+                                            "incomplete: no :by proof")))
+         (warnings
+          (cl-loop for (pos name message) in (tel-program-warnings program)
+                   collect (tel--diagnostic program pos name message "warning")))
+         (all-diagnostics (append diagnostics warnings))
+         (errors (cl-remove-if (lambda (d) (equal (plist-get d :severity) "warning"))
+                               all-diagnostics)))
     (list :file (tel-program-file program)
           :exit (cond ((tel-program-errors program) 2)
-                      ((or diagnostics incomplete) 1)
+                      ((or errors incomplete) 1)
                       (t 0))
           :theorems theorems
           :diagnostics (mapcar #'cdr
                  (tel--sort-keyed
                   (mapcar (lambda (d) (cons (cons (plist-get d :line) (plist-get d :column)) d))
-                          (append diagnostics incomplete)))))))
+                          (append all-diagnostics incomplete)))))))
 
 (defun tel-check-program (program)
   "Check PROGRAM and return a result plist."

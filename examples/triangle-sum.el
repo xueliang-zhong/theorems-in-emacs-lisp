@@ -39,9 +39,9 @@
                           180))
   :by ((intro ha hb hc)
        (simp triangle-turn-p :at (ha hb hc))
-       (obtain (a0 (a180 ae)) ha)
-       (obtain (b0 (b180 be)) hb)
-       (obtain (c0 (c180 ce)) hc)
+       (obtain (a0 (a180 ae)) :from ha)
+       (obtain (b0 (b180 be)) :from hb)
+       (obtain (c0 (c180 ce)) :from hc)
        ;; The three direction changes compose to zero modulo 360.
        (have cyclic (= (% (+ a b c) 360) 0) :by (omega))
        (unfold triangle-interior-angle)

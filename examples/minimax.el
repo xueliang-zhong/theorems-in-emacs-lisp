@@ -174,7 +174,7 @@ Max turn, and Min loses at a Min turn."
         (zero
          (decide))
         ((succ k ih)
-         (obtain (ih0 ih1 ih2 ih3 ih4 ih5) ih)
+         (obtain (ih0 ih1 ih2 ih3 ih4 ih5) :from ih)
          (have e1 (= (* 3 (+ k 1)) (+ (* 3 k) 3)) :by (omega))
          (have e2 (= (+ (+ (* 3 k) 3) 1) (+ (* 3 k) 4)) :by (omega))
          (have e3 (= (+ (+ (* 3 k) 3) 2) (+ (* 3 k) 5)) :by (omega))

@@ -50,7 +50,7 @@ Trial division stops at the square root."
                  :then (not (divides e n)))
   :by ((intro small root two below de)
        (have keep :from de)
-       (obtain ((c nat) nc) de)
+       (obtain ((c nat) nc) :from de)
        (have c2 (<= 2 c) :by (by-cases low (<= c 1)
                                (t (have z (or (= c 0) (= c 1)) :by (omega))
                                   (cases z ((inl c0) (subst c0) (grind)) ((inr c1) (subst c1) (grind))))
@@ -84,7 +84,7 @@ Trial division stops at the square root."
 
 (tel-theorem least-factor-at-least-two ((n nat))
   :prop (implies (<= 2 n) :then (<= 2 (liouville-least-factor n)))
-  :by ((intro h) (obtain (two rest) (least-factor-spec n h)) (exact two)))
+  :by ((intro h) (obtain (two rest) :from (least-factor-spec n h)) (exact two)))
 
 (tel-theorem least-factor-unique ((n nat) (q nat))
   :prop (implies (<= 2 n) (<= 2 q) (divides q n)
@@ -115,9 +115,9 @@ Trial division stops at the square root."
          (intro p k hp hk hm)
          (have prime :from hp)
          (simp liouville-prime-p :at hp)
-         (obtain (p2 pp) hp)
+         (obtain (p2 pp) :from hp)
          (have pk (<= 2 (* p k)) :by (grind *))
-         (obtain (q2 (qd least)) (least-factor-spec (* p k) pk))
+         (obtain (q2 (qd least)) :from (least-factor-spec (* p k) pk))
          (have qp (<= (liouville-least-factor (* p k)) p) :by (grind divides))
          (rw (liouville-omega-count (* p k)))
          (have big (not (<= (* p k) 1)) :by (omega))
@@ -129,7 +129,7 @@ Trial division stops at the square root."
            ;; A smaller least factor shares nothing with p, so it divides k.
            (nil
             (have smaller (< q p) :by (omega))
-            (obtain (two-p (p-self p-least)) (least-factor-spec p p2))
+            (obtain (two-p (p-self p-least)) :from (least-factor-spec p p2))
             (rw pp :at p-least)
             (have coprime (= (cl-gcd q p) 1)
                   :by (by-cases one (= (cl-gcd q p) 1)
@@ -141,7 +141,7 @@ Trial division stops at the square root."
                                (nil (have eq (= (cl-gcd q p) q) :by (omega))
                                     (grind cl-gcd))))))
             (have qk (divides q k) :by (grind divides cl-gcd))
-            (obtain ((j nat) e) qk)
+            (obtain ((j nat) e) :from qk)
             (subst e)
             (have j1 (<= 1 j) :by (grind *))
             (have lk (= (liouville-least-factor (* q j)) q)
@@ -162,7 +162,7 @@ Trial division stops at the square root."
 (tel-theorem least-factor-prime ((n nat))
   :prop (implies (<= 2 n) :then (liouville-prime-p (liouville-least-factor n)))
   :by ((intro h)
-       (obtain (two (d least)) (least-factor-spec n h))
+       (obtain (two (d least)) :from (least-factor-spec n h))
        (have u (= (liouville-least-factor (liouville-least-factor n)) (liouville-least-factor n))
              :by ((apply (least-factor-unique (liouville-least-factor n) (liouville-least-factor n)))
                   (all-goals (grind divides))))
@@ -181,9 +181,9 @@ Trial division stops at the square root."
            (nil
             (have two (<= 2 x) :by (omega))
             (have prime :from (least-factor-prime x two))
-            (obtain (p2 (d least)) (least-factor-spec x two))
+            (obtain (p2 (d least)) :from (least-factor-spec x two))
             (generalize (liouville-least-factor x) p :as hp)
-            (obtain ((j nat) e) d)
+            (obtain ((j nat) e) :from d)
             (subst e)
             (have j1 (<= 1 j) :by (grind *))
             (have jm (<= j m) :by (grind *))
@@ -295,7 +295,7 @@ Trial division stops at the square root."
   :by ((intro a b c)
        (have all :from up-to-two-hundred) (unfold liouville-all-split :at all)
        (have h :from (all-split-sound 200 4 n all a b c)) (unfold liouville-has-split :at h)
-       (obtain ((m nat) (one (below odd))) (has-split-sound n 1 h))
+       (obtain ((m nat) (one (below odd))) :from (has-split-sound n 1 h))
        (exists m) (exists (- n m)) (simp liouville-split-p odd) (omega)))
 
 ;; The open problem itself, stated and not proved.

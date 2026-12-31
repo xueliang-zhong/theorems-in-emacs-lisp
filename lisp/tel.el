@@ -186,7 +186,8 @@ Expands to nil."
 
 \(tel-theorem NAME ((ARG TYPE)...) :prop STATEMENT :by PROOF)
 
-PROOF is a tactic such as (omega), or a list of tactics.  Instead of :by,
+PROOF is a tactic such as (omega), or a list of tactics.  Several tactics
+may also follow :by directly, without an extra list.  Instead of :by,
 :by-lean takes a string of Lean tactics.  Expands to nil."
   (declare (indent 2))
   nil)

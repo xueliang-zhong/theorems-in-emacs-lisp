@@ -43,7 +43,7 @@ Trial division stops at the square root."
                  :then (not (divides e n)))
   :by ((intro small root two below de)
        (have keep :from de)
-       (obtain ((c nat) nc) de)
+       (obtain ((c nat) nc) :from de)
        (have c2 (<= 2 c) :by (by-cases low (<= c 1)
                                (t (have z (or (= c 0) (= c 1)) :by (omega))
                                   (cases z ((inl c0) (subst c0) (grind))
@@ -86,7 +86,7 @@ Trial division stops at the square root."
 
 (tel-theorem riemann-least-factor-at-least-two ((n nat))
   :prop (implies (<= 2 n) :then (<= 2 (riemann-least-factor n)))
-  :by ((intro h) (obtain (two rest) (riemann-least-factor-spec n h)) (exact two)))
+  :by ((intro h) (obtain (two rest) :from (riemann-least-factor-spec n h)) (exact two)))
 
 ;;;; Omega and lambda
 
