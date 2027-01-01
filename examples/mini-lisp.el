@@ -270,6 +270,45 @@
                     (list 'app (list 'var "len") (list 'cdr (list 'var "xs")))))))
 (tel-declare length-expr () :returns mexpr)
 
+(defun int-list-expr (xs)
+  "Return a mini-Lisp expression for the list of integers XS."
+  (if (null xs)
+      (list 'blit nil)
+    (list 'cons (list 'lit (car xs)) (int-list-expr (cdr xs)))))
+(tel-declare int-list-expr ((xs (list int))) :returns mexpr
+  :termination-by (length xs))
+
+(defun map-expr ()
+  "Return a curried higher-order map closure expression."
+  (list 'recfun "map" "f"
+        (list 'lam "xs"
+              (list 'if (list 'is-nil (list 'var "xs"))
+                    (list 'blit nil)
+                    (list 'cons
+                          (list 'app (list 'var "f")
+                                (list 'car (list 'var "xs")))
+                          (list 'app
+                                (list 'app (list 'var "map") (list 'var "f"))
+                                (list 'cdr (list 'var "xs"))))))))
+(tel-declare map-expr () :returns mexpr)
+
+(defun map-factorials-sum-expr ()
+  "Return a demo program: sum of n! for n in (1 2 3 4 5), using map.
+It passes the recursive factorial closure as a first-class value to a
+curried higher-order map, then sums the resulting list with another
+recursive closure."
+  (list 'app
+        (list 'recfun "sum" "xs"
+              (list 'if (list 'is-nil (list 'var "xs"))
+                    (list 'lit 0)
+                    (list 'add (list 'car (list 'var "xs"))
+                          (list 'app (list 'var "sum")
+                                (list 'cdr (list 'var "xs"))))))
+        (list 'app
+              (list 'app (map-expr) (fact-expr))
+              (int-list-expr '(1 2 3 4 5)))))
+(tel-declare map-factorials-sum-expr () :returns mexpr)
+
 ;;;; Theorems about the value helpers
 
 (tel-theorem value-add-numbers ((a int) (b int))
@@ -481,6 +520,10 @@
   :prop (= (value-num (mini-run
                        (list 'app (length-expr) (list 'blit nil))))
            0)
+  :by (decide))
+
+(tel-theorem run-map-factorials-sum ()
+  :prop (= (value-num (mini-run (map-factorials-sum-expr))) 153)
   :by (decide))
 
 (tel-theorem run-recursive-fib ()
