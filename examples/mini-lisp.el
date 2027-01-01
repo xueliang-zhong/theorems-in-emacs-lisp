@@ -27,6 +27,16 @@
 ;;
 ;; Errors are values too: a failed `car`, an unbound variable, applying a
 ;; non-closure, or running out of fuel all return (err nil).
+;;
+;; The reader section below also parses ordinary parenthesized surface syntax
+;; from a string, so `mini-run-string` behaves like a traditional small
+;; interpreter.  For example, the demo source text
+;;
+;;     (app (recfun fact n
+;;            (if (eq n 0) 1 (mul n (app fact (sub n 1)))))
+;;          5)
+;;
+;; evaluates to 120.
 
 (require 'tel)
 
@@ -270,44 +280,7 @@
                     (list 'app (list 'var "len") (list 'cdr (list 'var "xs")))))))
 (tel-declare length-expr () :returns mexpr)
 
-(defun int-list-expr (xs)
-  "Return a mini-Lisp expression for the list of integers XS."
-  (if (null xs)
-      (list 'blit nil)
-    (list 'cons (list 'lit (car xs)) (int-list-expr (cdr xs)))))
-(tel-declare int-list-expr ((xs (list int))) :returns mexpr
-  :termination-by (length xs))
 
-(defun map-expr ()
-  "Return a curried higher-order map closure expression."
-  (list 'recfun "map" "f"
-        (list 'lam "xs"
-              (list 'if (list 'is-nil (list 'var "xs"))
-                    (list 'blit nil)
-                    (list 'cons
-                          (list 'app (list 'var "f")
-                                (list 'car (list 'var "xs")))
-                          (list 'app
-                                (list 'app (list 'var "map") (list 'var "f"))
-                                (list 'cdr (list 'var "xs"))))))))
-(tel-declare map-expr () :returns mexpr)
-
-(defun map-factorials-sum-expr ()
-  "Return a demo program: sum of n! for n in (1 2 3 4 5), using map.
-It passes the recursive factorial closure as a first-class value to a
-curried higher-order map, then sums the resulting list with another
-recursive closure."
-  (list 'app
-        (list 'recfun "sum" "xs"
-              (list 'if (list 'is-nil (list 'var "xs"))
-                    (list 'lit 0)
-                    (list 'add (list 'car (list 'var "xs"))
-                          (list 'app (list 'var "sum")
-                                (list 'cdr (list 'var "xs"))))))
-        (list 'app
-              (list 'app (map-expr) (fact-expr))
-              (int-list-expr '(1 2 3 4 5)))))
-(tel-declare map-factorials-sum-expr () :returns mexpr)
 
 ;;;; Theorems about the value helpers
 
@@ -522,10 +495,6 @@ recursive closure."
            0)
   :by (decide))
 
-(tel-theorem run-map-factorials-sum ()
-  :prop (= (value-num (mini-run (map-factorials-sum-expr))) 153)
-  :by (decide))
-
 (tel-theorem run-recursive-fib ()
   :prop (= (value-num (mini-run
                        (list 'app
@@ -667,5 +636,343 @@ recursive closure."
                                     (env (list (cons string value))))
   :prop (equal (value-tag (value-add (make-err) (mini-eval 1 b env))) 'err)
   :by (simp value-add value-tag make-err))
+
+;;;; A reader for surface-syntax mini-Lisp strings
+
+(tel-type sexpr
+  (or (snum int)
+      (ssym string)
+      (slist (list sexpr))))
+
+(defun mini-space-char-p (c)
+  "Return t when C is a whitespace character code."
+  (or (= c 32) (= c 9) (= c 10) (= c 13)))
+(tel-declare mini-space-char-p ((c nat)) :returns bool)
+
+(defun mini-token-char-p (c)
+  "Return t when C may appear in a number or symbol token."
+  (or (and (<= 48 c) (<= c 57))
+      (and (<= 65 c) (<= c 90))
+      (and (<= 97 c) (<= c 122))
+      (= c 95) (= c 45) (= c 63)))
+(tel-declare mini-token-char-p ((c nat)) :returns bool)
+
+(defun mini-skip-space (cs)
+  "Drop leading whitespace characters from the character list CS."
+  (if (null cs)
+      nil
+    (if (mini-space-char-p (car cs))
+        (mini-skip-space (cdr cs))
+      cs)))
+(tel-declare mini-skip-space ((cs (list nat))) :returns (list nat)
+  :termination-by (length cs))
+
+(defun mini-take-token (cs acc)
+  "Take a token from CS, accumulating its characters reversed in ACC."
+  (if (null cs)
+      (cons (reverse acc) nil)
+    (if (mini-token-char-p (car cs))
+        (mini-take-token (cdr cs) (cons (car cs) acc))
+      (cons (reverse acc) cs))))
+(tel-declare mini-take-token ((cs (list nat)) (acc (list nat)))
+  :returns (cons (list nat) (list nat))
+  :termination-by (length cs))
+
+(defun mini-char-string (c)
+  "Return the one-character token string for character code C."
+  (cond ((= c 48) "0")
+       ((= c 49) "1")
+       ((= c 50) "2")
+       ((= c 51) "3")
+       ((= c 52) "4")
+       ((= c 53) "5")
+       ((= c 54) "6")
+       ((= c 55) "7")
+       ((= c 56) "8")
+       ((= c 57) "9")
+       ((= c 65) "A")
+       ((= c 66) "B")
+       ((= c 67) "C")
+       ((= c 68) "D")
+       ((= c 69) "E")
+       ((= c 70) "F")
+       ((= c 71) "G")
+       ((= c 72) "H")
+       ((= c 73) "I")
+       ((= c 74) "J")
+       ((= c 75) "K")
+       ((= c 76) "L")
+       ((= c 77) "M")
+       ((= c 78) "N")
+       ((= c 79) "O")
+       ((= c 80) "P")
+       ((= c 81) "Q")
+       ((= c 82) "R")
+       ((= c 83) "S")
+       ((= c 84) "T")
+       ((= c 85) "U")
+       ((= c 86) "V")
+       ((= c 87) "W")
+       ((= c 88) "X")
+       ((= c 89) "Y")
+       ((= c 90) "Z")
+       ((= c 97) "a")
+       ((= c 98) "b")
+       ((= c 99) "c")
+       ((= c 100) "d")
+       ((= c 101) "e")
+       ((= c 102) "f")
+       ((= c 103) "g")
+       ((= c 104) "h")
+       ((= c 105) "i")
+       ((= c 106) "j")
+       ((= c 107) "k")
+       ((= c 108) "l")
+       ((= c 109) "m")
+       ((= c 110) "n")
+       ((= c 111) "o")
+       ((= c 112) "p")
+       ((= c 113) "q")
+       ((= c 114) "r")
+       ((= c 115) "s")
+       ((= c 116) "t")
+       ((= c 117) "u")
+       ((= c 118) "v")
+       ((= c 119) "w")
+       ((= c 120) "x")
+       ((= c 121) "y")
+       ((= c 122) "z")
+       ((= c 95) "_")
+       ((= c 45) "-")
+       ((= c 63) "?")
+      (t "")))
+(tel-declare mini-char-string ((c nat)) :returns string)
+
+(defun mini-chars->string (cs)
+  "Return the string whose character codes are CS."
+  (if (null cs)
+      ""
+    (concat (mini-char-string (car cs)) (mini-chars->string (cdr cs)))))
+(tel-declare mini-chars->string ((cs (list nat))) :returns string
+  :termination-by (length cs))
+
+(defun mini-digit-value (c)
+  "Return the decimal digit value of char code C, or zero."
+  (if (and (<= 48 c) (<= c 57))
+      (- c 48)
+    0))
+(tel-declare mini-digit-value ((c nat)) :returns nat)
+
+(defun mini-parse-u-rev (cs)
+  "Parse the decimal value of reversed digit characters CS."
+  (if (null cs)
+      0
+    (+ (mini-digit-value (car cs))
+       (* 10 (mini-parse-u-rev (cdr cs))))))
+(tel-declare mini-parse-u-rev ((cs (list nat))) :returns int
+  :termination-by (length cs))
+
+(defun mini-parse-int-token (cs)
+  "Parse the integer token CS, allowing a leading minus sign."
+  (if (null cs)
+      0
+    (if (= (car cs) 45)
+        (- (mini-parse-u-rev (reverse (cdr cs))))
+      (mini-parse-u-rev (reverse cs)))))
+(tel-declare mini-parse-int-token ((cs (list nat))) :returns int)
+
+(defun mini-numeric-token-p (cs)
+  "Return t when CS begins with a digit or a minus sign."
+  (if (null cs)
+      nil
+    (let ((c (car cs)))
+      (or (and (<= 48 c) (<= c 57))
+          (= c 45)))))
+(tel-declare mini-numeric-token-p ((cs (list nat))) :returns bool)
+
+(defun mini-token-sexpr (cs)
+  "Return the sexpr for token characters CS."
+  (if (mini-numeric-token-p cs)
+      (list 'snum (mini-parse-int-token cs))
+    (list 'ssym (mini-chars->string cs))))
+(tel-declare mini-token-sexpr ((cs (list nat))) :returns sexpr)
+
+(defun mini-parse-expr (cs fuel)
+  "Parse one sexpr from CS with at most FUEL steps."
+  (if (= fuel 0)
+      nil
+    (let ((cs (mini-skip-space cs)))
+      (if (null cs)
+          nil
+        (let ((c (car cs)))
+          (cond
+           ((= c 40)
+            (mini-parse-list (cdr cs) (- fuel 1) nil))
+           ((= c 41) nil)
+           (t
+            (let ((taken (mini-take-token cs nil)))
+              (if (null (car taken))
+                  nil
+                (cons (mini-token-sexpr (car taken)) (cdr taken)))))))))))
+(tel-declare mini-parse-expr ((cs (list nat)) (fuel nat))
+  :returns (or null (cons sexpr (list nat)))
+  :termination-by fuel)
+
+(defun mini-parse-list (cs fuel acc)
+  "Parse list items from CS until a closing parenthesis."
+  (if (= fuel 0)
+      nil
+    (let ((cs (mini-skip-space cs)))
+      (if (null cs)
+          nil
+        (if (= (car cs) 41)
+            (cons (list 'slist (reverse acc)) (cdr cs))
+          (let ((r (mini-parse-expr cs (- fuel 1))))
+            (if (null r)
+                nil
+              (mini-parse-list (cdr r) (- fuel 1) (cons (car r) acc)))))))))
+(tel-declare mini-parse-list ((cs (list nat)) (fuel nat) (acc (list sexpr)))
+  :returns (or null (cons sexpr (list nat)))
+  :termination-by fuel)
+
+(defun mini-convert-binary (op a b fuel)
+  "Convert binary form OP with operands A, B into an expression."
+  (if (= fuel 0)
+      nil
+    (let ((ea (mini-sexpr-to-expr a (- fuel 1))))
+    (if (null ea)
+        nil
+      (let ((eb (mini-sexpr-to-expr b (- fuel 1))))
+        (if (null eb)
+            nil
+          (cond
+           ((string= op "add") (list 'add ea eb))
+           ((string= op "sub") (list 'sub ea eb))
+           ((string= op "mul") (list 'mul ea eb))
+           ((string= op "cons") (list 'cons ea eb))
+           ((string= op "eq") (list 'eq ea eb))
+           ((string= op "app") (list 'app ea eb))
+           (t nil))))))))
+(tel-declare mini-convert-binary
+  ((op string) (a sexpr) (b sexpr) (fuel nat))
+  :returns (or null mexpr) :termination-by fuel)
+
+(defun mini-convert-unary (op a fuel)
+  "Convert unary form OP with operand A into an expression."
+  (if (= fuel 0)
+      nil
+    (let ((ea (mini-sexpr-to-expr a (- fuel 1))))
+    (if (null ea)
+        nil
+      (cond
+       ((string= op "neg") (list 'neg ea))
+       ((string= op "car") (list 'car ea))
+       ((string= op "cdr") (list 'cdr ea))
+       ((string= op "is-nil") (list 'is-nil ea))
+       (t nil))))))
+(tel-declare mini-convert-unary
+  ((op string) (a sexpr) (fuel nat))
+  :returns (or null mexpr) :termination-by fuel)
+
+(defun mini-convert-if (a b c fuel)
+  "Convert an if form with operands A, B, C into an expression."
+  (if (= fuel 0)
+      nil
+    (let ((ea (mini-sexpr-to-expr a (- fuel 1))))
+    (if (null ea)
+        nil
+      (let ((eb (mini-sexpr-to-expr b (- fuel 1))))
+        (if (null eb)
+            nil
+          (let ((ec (mini-sexpr-to-expr c (- fuel 1))))
+            (if (null ec)
+                nil
+              (list 'if ea eb ec)))))))))
+(tel-declare mini-convert-if
+  ((a sexpr) (b sexpr) (c sexpr) (fuel nat))
+  :returns (or null mexpr) :termination-by fuel)
+
+(defun mini-form-to-expr (items fuel)
+  "Convert a parenthesized surface form ITEMS into an expression."
+  (if (= fuel 0)
+      nil
+    (pcase items
+      (`((ssym ,op) ,a ,b)
+       (cond
+        ((string= op "lam")
+         (pcase a
+           (`(ssym ,name)
+            (let ((eb (mini-sexpr-to-expr b (- fuel 1))))
+              (if (null eb) nil (list 'lam name eb))))
+           (_ nil)))
+        (t (mini-convert-binary op a b (- fuel 1)))))
+      (`((ssym ,op) ,a)
+       (mini-convert-unary op a (- fuel 1)))
+      (`((ssym ,op) ,a ,b ,c)
+       (cond
+        ((string= op "if") (mini-convert-if a b c (- fuel 1)))
+        ((string= op "recfun")
+         (pcase a
+           (`(ssym ,name)
+            (pcase b
+              (`(ssym ,param)
+               (let ((eb (mini-sexpr-to-expr c (- fuel 1))))
+                 (if (null eb) nil (list 'recfun name param eb))))
+              (_ nil)))
+           (_ nil)))
+        (t nil)))
+      (_ nil))))
+(tel-declare mini-form-to-expr ((items (list sexpr)) (fuel nat))
+  :returns (or null mexpr) :termination-by fuel)
+
+(defun mini-sexpr-to-expr (sx fuel)
+  "Convert the parsed sexpr SX into a mini-Lisp expression."
+  (if (= fuel 0)
+      nil
+    (pcase sx
+      (`(snum ,n) (list 'lit n))
+      (`(ssym ,x)
+       (cond ((string= x "nil") (list 'blit nil))
+             ((string= x "t") (list 'blit t))
+             (t (list 'var x))))
+      (`(slist ,items) (mini-form-to-expr items (- fuel 1))))))
+(tel-declare mini-sexpr-to-expr ((sx sexpr) (fuel nat))
+  :returns (or null mexpr) :termination-by fuel)
+
+(defun mini-read-string (s)
+  "Read one surface-syntax mini-Lisp expression from S, or nil on error."
+  (let* ((cs (string-to-list s))
+         (fuel (* 10 (+ 1 (length cs)))))
+    (let ((r (mini-parse-expr cs fuel)))
+      (if (null r)
+          nil
+        (if (null (mini-skip-space (cdr r)))
+            (mini-sexpr-to-expr (car r) fuel)
+          nil)))))
+(tel-declare mini-read-string ((s string)) :returns (or null mexpr))
+
+(defun mini-run-string (s)
+  "Read and evaluate the surface-syntax mini-Lisp program S."
+  (pcase (mini-read-string s)
+    ('nil (make-err))
+    (e (mini-run e))))
+(tel-declare mini-run-string ((s string)) :returns value)
+
+(defun mini-demo-source ()
+  "Return the higher-order factorial-map-sum demo as source text."
+  "(app (recfun sum xs (if (is-nil xs) 0 (add (car xs) (app sum (cdr xs))))) (app (app (recfun map f (lam xs (if (is-nil xs) nil (cons (app f (car xs)) (app (app map f) (cdr xs)))))) (recfun fact n (if (eq n 0) 1 (mul n (app fact (sub n 1)))))) (cons 1 (cons 2 (cons 3 (cons 4 (cons 5 nil)))))))")
+(tel-declare mini-demo-source () :returns string)
+
+(tel-theorem run-string-map-factorials-sum ()
+  :prop (= (value-num (mini-run-string (mini-demo-source))) 153)
+  :by (decide))
+
+(tel-theorem run-string-parse-error ()
+  :prop (equal (value-tag (mini-run-string "(add 1")) 'err)
+  :by (decide))
+
+(tel-theorem run-string-simple ()
+  :prop (= (value-num (mini-run-string "(add 2 3)")) 5)
+  :by (decide))
 
 ;;; mini-lisp.el ends here
